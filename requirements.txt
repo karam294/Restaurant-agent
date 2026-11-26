@@ -1,0 +1,7 @@
+streamlit
+rdflib
+chromadb
+pyyaml
+python-dotenv
+rapidfuzz
+pytest

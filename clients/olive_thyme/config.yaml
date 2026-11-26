@@ -1,0 +1,11 @@
+# One file per client: the agent factory reads this.
+name: "Olive & Thyme"
+menu_file: menu.ttl
+policies_dir: policies
+examples_file: examples.yaml
+agents: [menu, booking, info]
+thresholds:          # starting values, tuned on the test set
+  route: 0.75
+  ask: 0.50
+  min_gap: 0.10
+  max_transfers: 3
