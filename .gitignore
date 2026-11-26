@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# created when the app runs
+data/
+.streamlit/secrets.toml
