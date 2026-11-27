@@ -36,7 +36,7 @@ class InfoAgent:
             metadatas=sections,                                             # what we show back
         )
 
-    def handle(self, message):
+    def handle(self, message,state=None):
         result = self.collection.query(query_texts=[message], n_results=1)
         section = result["metadatas"][0][0]
         similarity = 1 - result["distances"][0][0]      # Chroma gives a distance; 1 - distance = similarity

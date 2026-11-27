@@ -38,7 +38,7 @@ class MenuAgent:
                 return ALLERGEN_WORDS[word]
         return None
 
-    def handle(self, message):
+    def handle(self, message,state=None):
         dish = self.find_dish(message)
         allergen = self.find_allergen(message)
         data = {"dish found": dish, "allergen found": allergen}

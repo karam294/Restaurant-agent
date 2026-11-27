@@ -23,6 +23,7 @@ orchestrator = get_orchestrator()
 if "messages" not in st.session_state:
     st.session_state.messages = []
     st.session_state.last_trace = None
+    st.session_state.agent_state = {}       # what the agents remember about this conversation
 
 chat_col, inside_col = st.columns([2, 1])
 
@@ -38,8 +39,8 @@ with inside_col:
         st.caption("Send a message to see how it is handled.")
     else:
         r = trace["router"]
-        st.write(f"**Decision:** {r['action']}  |  **Agent:** {r['intent']}")
-        st.write(f"**Confidence:** {r['score']}  |  **Gap to second:** {r['gap']}")
+        st.write(f"**Handled by:** {trace['handled_by']}  |  **Why:** {trace['reason']}")
+        st.write(f"**Router:** {r['action']} {r['intent']}  |  **Confidence:** {r['score']}  |  **Gap:** {r['gap']}")
         st.bar_chart(pd.DataFrame({"score": r["all"]}))
         if "agent" in trace:
             st.write("**What the agent found:**")
@@ -47,7 +48,7 @@ with inside_col:
 
 prompt = st.chat_input("Ask about the menu, bookings or opening hours")
 if prompt:
-    answer, trace = orchestrator.handle(prompt)
+    answer, trace = orchestrator.handle(prompt, st.session_state.agent_state)
     st.session_state.messages.append({"role": "user", "content": prompt})
     st.session_state.messages.append({"role": "assistant", "content": answer})
     st.session_state.last_trace = trace
