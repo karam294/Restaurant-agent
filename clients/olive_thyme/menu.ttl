@@ -1,1 +1,25 @@
-# Dishes, ingredients and allergens (Day 2)
+@prefix : <http://olivethyme.example/menu#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# ---------- Allergens ----------
+:Sesame   a :Allergen ; rdfs:label "sesame" .
+:Gluten   a :Allergen ; rdfs:label "gluten" .
+:Milk     a :Allergen ; rdfs:label "milk" .
+:TreeNuts a :Allergen ; rdfs:label "tree nuts" .
+
+# ---------- Ingredients (and the allergen each one carries) ----------
+:Chickpeas a :Ingredient ; rdfs:label "chickpeas" .
+:Tahini    a :Ingredient ; rdfs:label "tahini" ;        :hasAllergen :Sesame .
+:Bulgur    a :Ingredient ; rdfs:label "bulgur" ;        :hasAllergen :Gluten .
+:Parsley   a :Ingredient ; rdfs:label "parsley" .
+:Akkawi    a :Ingredient ; rdfs:label "akkawi cheese" ; :hasAllergen :Milk .
+:Semolina  a :Ingredient ; rdfs:label "semolina" ;      :hasAllergen :Gluten .
+:Pistachio a :Ingredient ; rdfs:label "pistachio" ;     :hasAllergen :TreeNuts .
+
+# ---------- Dishes (and what each one contains) ----------
+:Hummus    a :Dish ; rdfs:label "hummus" ;    :price 6.0 ; :ingredientsVerified true ;
+           :contains :Chickpeas, :Tahini .
+:Tabbouleh a :Dish ; rdfs:label "tabbouleh" ; :price 7.0 ; :ingredientsVerified true ;
+           :contains :Bulgur, :Parsley .
+:Knafeh    a :Dish ; rdfs:label "knafeh" ;    :price 5.0 ; :ingredientsVerified false ;
+           :contains :Akkawi, :Semolina, :Pistachio .
