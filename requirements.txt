@@ -5,3 +5,4 @@ pyyaml
 python-dotenv
 rapidfuzz
 pytest
+google-genai
