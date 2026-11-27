@@ -1,4 +1,5 @@
-# The orchestrator, first version: router first, then the right agent.
+# The orchestrator: router first, then the right agent.
+from agent_platform.agents.info import InfoAgent
 from agent_platform.agents.menu import MenuAgent
 from agent_platform.router import Router
 
@@ -16,7 +17,7 @@ DONT_KNOW = "Sorry, I don't know how to help with that. Would you like to talk t
 class Orchestrator:
     def __init__(self):
         self.router = Router()
-        self.agents = {"menu": MenuAgent()}     # booking and info agents come later
+        self.agents = {"menu": MenuAgent(), "info": InfoAgent()}   # booking agent comes later
 
     def handle(self, message):
         decision = self.router.decide(message)
