@@ -1,4 +1,6 @@
-# The orchestrator: decides who handles each message, and remembers ongoing tasks.
+# The orchestrator: decides who handles each message, remembers ongoing tasks,
+# and hands the customer over to staff when the agents can't help.
+from agent_platform import handoff
 from agent_platform.agents.booking import BookingAgent
 from agent_platform.agents.info import InfoAgent
 from agent_platform.agents.menu import MenuAgent
@@ -13,17 +15,38 @@ LABELS = {
 }
 
 DONT_KNOW = "Sorry, I don't know how to help with that. Would you like to talk to our staff?"
+HANDED_OVER = ("I've passed your question to our staff, with a short summary so you don't "
+               "have to repeat yourself. Their answer will appear here.")
 NEW_TOPIC = 0.80   # to interrupt an ongoing task, the router must be at least this sure
+YES_WORDS = {"yes", "yeah", "yep", "ok", "okay", "sure", "please"}
+
+
+def says_yes(message):
+    words = message.lower().replace("!", " ").replace(".", " ").replace(",", " ").split()
+    return bool(YES_WORDS & set(words))
 
 
 class Orchestrator:
     def __init__(self):
         self.router = Router()
         self.agents = {"menu": MenuAgent(), "info": InfoAgent(), "booking": BookingAgent()}
+        handoff.init()
+
+    def to_staff(self, question, state, trace, reason):
+        number, summary = handoff.create(state.get("session_id", "terminal"), question,
+                                         state.get("history", []))
+        trace.update(handled_by="staff", reason=reason,
+                     agent={"data": {"handoff number": number, "summary for staff": summary}})
+        return HANDED_OVER, trace
 
     def handle(self, message, state):
         decision = self.router.decide(message)
         trace = {"router": decision}            # everything that happened, for the inside view
+
+        # 0. We offered staff in our last answer, and the customer says yes
+        open_question = state.pop("open_question", None)
+        if open_question and says_yes(message):
+            return self.to_staff(open_question, state, trace, "customer accepted our offer")
 
         # 1. An agent in the middle of a task (like a booking) gets the message first,
         #    unless the router is very sure the customer changed the subject.
@@ -41,6 +64,7 @@ class Orchestrator:
         # 2. Otherwise, the router decides
         if decision["action"] == "dont_know":
             trace.update(handled_by="orchestrator", reason="router found no match")
+            state["open_question"] = message
             return DONT_KNOW, trace
 
         if decision["action"] == "ask":
@@ -49,13 +73,12 @@ class Orchestrator:
                         f"or about {LABELS[decision['second']]}?")
             return question, trace
 
-        agent = self.agents.get(decision["intent"])
-        if agent is None:
-            trace.update(handled_by="orchestrator", reason="agent not built yet")
-            return f"(The {decision['intent']} agent is not built yet.)", trace
+        if decision["intent"] == "staff":
+            return self.to_staff(message, state, trace, "customer asked for a person")
 
-        result = agent.handle(message, state)
+        result = self.agents[decision["intent"]].handle(message, state)
         trace.update(handled_by=decision["intent"], reason="router", agent=result)
         if result["status"] != "ok":
+            state["open_question"] = message
             return DONT_KNOW, trace
         return result["answer"], trace
