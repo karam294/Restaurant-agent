@@ -5,7 +5,7 @@ policies_dir: policies
 examples_file: examples.yaml
 agents: [menu, booking, info]
 thresholds:          # starting values, tuned on the test set
-  route: 0.75
-  ask: 0.50
-  min_gap: 0.10
+  route: 0.55
+  ask: 0.35
+  min_gap: 0.05
   max_transfers: 3

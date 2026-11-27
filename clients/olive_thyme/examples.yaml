@@ -1,1 +1,28 @@
-# 4-5 example phrasings per intent (Day 2)
+# Example phrasings for each intent, taken from the request list (discovery).
+# The router compares every customer message with these sentences.
+menu:
+  - What's on the menu?
+  - Do you have vegetarian dishes?
+  - How much is the hummus?
+  - What's in the fattoush?
+  - Is the tabbouleh gluten-free?
+  - I'm allergic to nuts, what can I eat?
+  - Does the hummus have sesame?
+booking:
+  - I'd like to book a table for 4 tomorrow at 8
+  - Do you have a free table on Saturday night?
+  - Cancel my reservation for Friday
+  - Can I reserve a table for two tonight?
+  - I want to change my booking time
+info:
+  - What time do you close tonight?
+  - Are you open on Sunday?
+  - Do you deliver to Hamra?
+  - Do you accept credit cards?
+  - Where are you located?
+  - Can I get a refund?
+staff:
+  - I want to speak to a manager
+  - Can I talk to a real person?
+  - My order was wrong and I'm upset
+  - I need to talk to someone from the restaurant
