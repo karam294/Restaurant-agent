@@ -29,6 +29,21 @@ SELECT ?allergen ?ingredient WHERE {
 }
 """
 
+# NEW: a yes/no question: has the chef verified this dish's ingredient list?
+IS_VERIFIED = """
+PREFIX : <http://olivethyme.example/menu#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+ASK { ?dish rdfs:label ?name ; :ingredientsVerified true . }
+"""
+
+# NEW: the names of all dishes on the menu
+ALL_DISHES = """
+PREFIX : <http://olivethyme.example/menu#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?name WHERE { ?dish a :Dish ; rdfs:label ?name . }
+ORDER BY ?name
+"""
+
 
 def load_graph(menu_file=MENU_FILE):
     graph = Graph()
@@ -43,14 +58,48 @@ def allergens_of(graph, dish_name):
     return [(str(row.allergen), str(row.ingredient)) for row in rows]
 
 
+# NEW
+def is_verified(graph, dish_name):
+    return graph.query(IS_VERIFIED, initBindings={"name": Literal(dish_name)}).askAnswer
+
+
+# NEW
+def all_dishes(graph):
+    return [str(row.name) for row in graph.query(ALL_DISHES)]
+
+
+# NEW: "Is the hummus sesame-free?"  ->  "contains", "free" or "unknown"
+def check_dish(graph, dish_name, allergen_name):
+    found = [allergen for allergen, _ in allergens_of(graph, dish_name)]
+    if allergen_name in found:
+        return "contains"
+    if is_verified(graph, dish_name):
+        return "free"
+    return "unknown"      # nothing recorded, but the list is not verified: never say "free"
+
+
+# NEW: "I'm allergic to sesame, what can I eat?"
+def what_can_i_eat(graph, allergen_name):
+    safe, unsure = [], []
+    for dish in all_dishes(graph):
+        status = check_dish(graph, dish, allergen_name)
+        if status == "free":
+            safe.append(dish)
+        elif status == "unknown":
+            unsure.append(dish)
+    return safe, unsure
+
+
 # This part only runs when you start this file directly, to try it out.
 if __name__ == "__main__":
-    written = Graph().parse(MENU_FILE, format="turtle")
-    print("Facts we wrote:      ", len(written))
     graph = load_graph()
-    print("Facts after the rule:", len(graph))
+
+    print("Is it sesame-free?")
+    for dish in all_dishes(graph):
+        print(f"  {dish}: {check_dish(graph, dish, 'sesame')}")
+
+    safe, unsure = what_can_i_eat(graph, "sesame")
     print()
-    for dish in ["hummus", "tabbouleh", "knafeh"]:
-        found = allergens_of(graph, dish)
-        text = ", ".join(f"{a} (from {i})" for a, i in found) or "none recorded"
-        print(f"{dish}: {text}")
+    print("Allergic to sesame?")
+    print("  Safe to eat:    ", ", ".join(safe) or "nothing")
+    print("  Can't confirm:  ", ", ".join(unsure) or "nothing")

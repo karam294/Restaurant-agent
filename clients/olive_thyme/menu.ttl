@@ -23,3 +23,5 @@
            :contains :Bulgur, :Parsley .
 :Knafeh    a :Dish ; rdfs:label "knafeh" ;    :price 5.0 ; :ingredientsVerified false ;
            :contains :Akkawi, :Semolina, :Pistachio .
+:Falafel   a :Dish ; rdfs:label "falafel" ;   :price 5.0 ; :ingredientsVerified true ;
+           :contains :Chickpeas, :Tahini .           
