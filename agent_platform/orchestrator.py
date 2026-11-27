@@ -1,6 +1,6 @@
 # The orchestrator: decides who handles each message, remembers ongoing tasks,
-# and hands the customer over to staff when the agents can't help.
-from agent_platform import handoff
+# hands the customer over to staff, and reuses answers staff chose to remember.
+from agent_platform import handoff, learning
 from agent_platform.agents.booking import BookingAgent
 from agent_platform.agents.info import InfoAgent
 from agent_platform.agents.menu import MenuAgent
@@ -30,6 +30,7 @@ class Orchestrator:
     def __init__(self):
         self.router = Router()
         self.agents = {"menu": MenuAgent(), "info": InfoAgent(), "booking": BookingAgent()}
+        self.memory = learning.Memory()
         handoff.init()
 
     def to_staff(self, question, state, trace, reason):
@@ -61,7 +62,16 @@ class Orchestrator:
                     return result["answer"], trace
                 state.pop("active_agent", None)   # the agent says it's not for it: use the router
 
-        # 2. Otherwise, the router decides
+        # 2. Staff memory: has staff already answered a question like this?
+        #    Never for allergen questions: those always come from the knowledge graph.
+        if not self.agents["menu"].find_allergen(message):
+            learned = self.memory.lookup(message)
+            if learned:
+                trace.update(handled_by="staff memory", reason="staff answered this before",
+                             agent={"data": learned})
+                return f"{learned['answer']} (Answer from our staff, {learned['date']})", trace
+
+        # 3. Otherwise, the router decides
         if decision["action"] == "dont_know":
             trace.update(handled_by="orchestrator", reason="router found no match")
             state["open_question"] = message

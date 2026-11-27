@@ -3,7 +3,7 @@ import json
 
 import streamlit as st
 
-from agent_platform import handoff
+from agent_platform import handoff, learning
 
 st.set_page_config(page_title="Staff panel", layout="wide")
 st.title("Staff panel")
@@ -26,6 +26,10 @@ for case in cases:
             for m in json.loads(case["conversation"]):
                 st.write(f"**{m['role']}:** {m['content']}")
         reply = st.text_area("Your answer", key=f"answer-{case['id']}")
+        remember = st.checkbox("Remember this answer for similar questions", value=True,
+                               key=f"remember-{case['id']}")
         if st.button("Send to customer", key=f"send-{case['id']}") and reply.strip():
             handoff.answer(case["id"], reply.strip())
+            if remember:                     # staff decide what the system learns
+                learning.save(case["question"], reply.strip())
             st.rerun()

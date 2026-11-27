@@ -1,1 +1,5 @@
-# Test cases (Day 2)
+# Test cases. The learning loop adds one for every remembered answer.
+- id: learned-1
+  message: Can I bring my own birthday cake?
+  expected: Refresh, type Yes, you can bring your own cake, no extra charge., le
+  source: learning loop
