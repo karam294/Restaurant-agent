@@ -105,6 +105,13 @@ def load_graph(menu_file=MENU_FILE):
     return graph
 
 
+def files_signature(menu_file=MENU_FILE):
+    """When each knowledge file last changed. If this changes, the graph is loaded again,
+    so an update reaches every agent at once (slide 5: one source of truth)."""
+    files = sorted(client.SHARED_DIR.glob("*.ttl")) + [Path(menu_file)]
+    return tuple((f.name, f.stat().st_mtime_ns) for f in files if f.exists())
+
+
 def allergens_of(graph, dish_name):
     rows = graph.query(ALLERGENS_OF, initBindings={"name": Literal(dish_name)})
     return sorted((str(row.allergen), str(row.source)) for row in rows)

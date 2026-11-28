@@ -5,11 +5,15 @@ import json
 import pandas as pd
 import streamlit as st
 
-from agent_platform import client, control, handoff, kg, learning, monitor
+from agent_platform import client, control, handoff, kg, learning, monitor, versions
 
 st.set_page_config(page_title="Staff panel", layout="wide")
 st.title(f"Staff panel: {client.config()['name']}")
 handoff.init()
+
+# ---------- Alerts on today's chats (slide 6: found before customers complain) ----------
+for level, text in monitor.alerts(waiting=len(handoff.waiting())):
+    (st.error if level == "error" else st.warning)(text)
 
 # ---------- Knowledge warnings (slide 5: rules flag conflicts, the owner decides) ----------
 problems = kg.warnings(kg.load_graph())
@@ -64,14 +68,37 @@ with st.expander(f"Monitoring: {headline['messages']} customer messages, "
         if not s["not answered"]:
             st.caption("None.")
 
+# ---------- Versions of the knowledge, with rollback (slides 2 and 7) ----------
+saved = versions.all_versions()
+with st.expander(f"Versions: live is {versions.live() or 'not saved yet'}, {len(saved)} saved"):
+    st.caption("A version holds the menu, the policies, the router examples and the learned answers.")
+    if "versions_message" in st.session_state:
+        st.success(st.session_state.pop("versions_message"))
+    col_note, col_save = st.columns([4, 1])
+    note = col_note.text_input("Note for this version", placeholder="e.g. new summer prices")
+    if col_save.button("Save current version"):
+        st.session_state["versions_message"] = f"Saved {versions.save(note)['name']}."
+        st.rerun()
+    for version in saved[:10]:
+        col_text, col_button = st.columns([4, 1])
+        live_mark = "  (live)" if version["name"] == versions.live() else ""
+        col_text.write(f"**{version['name']}**{live_mark} · {version['saved']} · {version['note']}")
+        if col_button.button("Roll back", key=f"rollback-{version['name']}"):
+            backup = versions.rollback(version["name"])
+            st.session_state["versions_message"] = (f"Rolled back to {version['name']}. "
+                                                    f"The files from before are kept as {backup['name']}.")
+            st.rerun()
+
 st.divider()
 
 # ---------- The queue, by topic (slide 9) ----------
 cases = handoff.waiting()
 topics = sorted({case["topic"] for case in cases})
-col_title, col_filter, col_refresh = st.columns([3, 2, 1])
+languages = sorted({case["language"] for case in cases})
+col_title, col_topic, col_language, col_refresh = st.columns([3, 2, 2, 1])
 col_title.subheader(f"Waiting customers: {len(cases)}")
-chosen = col_filter.selectbox("Topic", ["all"] + topics)
+chosen = col_topic.selectbox("Topic", ["all"] + topics)
+chosen_language = col_language.selectbox("Language", ["all"] + languages)
 if col_refresh.button("Refresh"):
     st.rerun()
 
@@ -81,8 +108,10 @@ if not cases:
 for case in cases:
     if chosen != "all" and case["topic"] != chosen:
         continue
+    if chosen_language != "all" and case["language"] != chosen_language:
+        continue
     with st.container(border=True):
-        st.subheader(f"Case {case['id']}  |  topic: {case['topic']}  |  {case['created']}")
+        st.subheader(f"Case {case['id']}  |  topic: {case['topic']}  |  {case['language']}  |  {case['created']}")
         st.write(f"**Customer's question:** {case['question']}")
         st.write("**Summary:**")
         st.write(case["summary"])

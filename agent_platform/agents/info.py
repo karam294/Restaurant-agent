@@ -11,6 +11,11 @@ POLICIES_DIR = client.CLIENT_DIR / "policies"
 MIN_SIMILARITY = 0.40   # first guess: below this, the closest section is not close enough
 
 
+def files_signature(folder):
+    """When each policy file last changed: if this changes, the index is built again."""
+    return tuple((f.name, f.stat().st_mtime_ns) for f in sorted(folder.glob("*.md")))
+
+
 def read_sections(folder):
     """Cut every policy file into sections, one per '## ' heading."""
     sections = []
@@ -25,18 +30,35 @@ def read_sections(folder):
 
 class InfoAgent:
     def __init__(self, policies_dir=POLICIES_DIR):
-        client = chromadb.Client()      # kept in memory, rebuilt each time the app starts
-        self.collection = client.get_or_create_collection(
+        self.policies_dir = policies_dir
+        self.store = chromadb.Client()  # kept in memory, rebuilt each time the app starts
+        self.build()
+
+    def build(self):
+        """Index every policy section (again, after a policy file changed)."""
+        self.signature = files_signature(self.policies_dir)
+        try:
+            self.store.delete_collection("policies")     # start clean: no old sections left
+        except Exception:
+            pass                                         # nothing to delete the first time
+        self.collection = self.store.get_or_create_collection(
             "policies",
             embedding_function=embedding_functions.DefaultEmbeddingFunction(),
             metadata={"hnsw:space": "cosine"},
         )
-        sections = read_sections(policies_dir)
+        sections = read_sections(self.policies_dir)
         self.collection.add(
             ids=[f"section-{i}" for i in range(len(sections))],
             documents=[s["title"] + ". " + s["text"] for s in sections],   # what gets turned into numbers
             metadatas=sections,                                             # what we show back
         )
+
+    def refresh(self):
+        """Build the index again if a policy file changed. Returns True if it did."""
+        if files_signature(self.policies_dir) == self.signature:
+            return False
+        self.build()
+        return True
 
     def handle(self, message,state=None):
         result = self.collection.query(query_texts=[message], n_results=1)

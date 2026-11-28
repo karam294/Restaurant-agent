@@ -7,3 +7,7 @@
   message: do you have a playground for kids
   expected: Yes, we have a small play area for kids.
   source: learning loop
+- id: learned-3
+  message: 'what about the first one '
+  expected: baba ghanouj what about it
+  source: learning loop

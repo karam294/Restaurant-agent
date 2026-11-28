@@ -1,0 +1,5 @@
+dish,category,price,ingredients,verified,free_of,alias
+cheese croissant,bakery,3.5,croissant; akkawi cheese,yes,,croissant
+labneh wrap,main,4.5,markouk bread; yogurt; mint; cucumber; olive oil,yes,,
+fruit salad,dessert,4.0,banana; strawberry; honey,yes,,
+latte,drinks,3.0,espresso; milk,yes,,coffee

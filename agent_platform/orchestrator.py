@@ -31,6 +31,7 @@ OPTION_WORDS = {
     "staff": {"staff", "person", "manager", "human"},
 }
 ORDER_WORDS = {"first": 0, "1": 0, "former": 0, "second": 1, "2": 1, "latter": 1}
+KNOWLEDGE = {"menu": "menu", "info": "policies"}   # agents whose files can change while the app runs
 # Greetings, thanks and goodbyes: a friendly reply instead of "I don't know"
 GREETING_WORDS = {"hi", "hello", "hey", "hiya", "marhaba", "salam", "morning", "afternoon", "evening"}
 THANKS_WORDS = {"thanks", "thank", "thx", "merci", "shukran"}
@@ -85,6 +86,8 @@ class Orchestrator:
     def handle(self, message, state):
         """Guard on the way in, route, final check on the way out, then log."""
         start = time.perf_counter()
+        # An edited menu or policy file reaches every agent at once, without a restart (slide 5)
+        reloaded = [KNOWLEDGE[name] for name in KNOWLEDGE if name in self.agents and self.agents[name].refresh()]
         blocked = safety.input_guard(message)
         if blocked:
             answer = safety.GUARD_REPLY
@@ -99,6 +102,8 @@ class Orchestrator:
             answer, checks = safety.final_check(self.agents["menu"].graph, trace["handled_by"],
                                                 answer, data)
             checks.insert(0, "input guard: passed")
+        if reloaded:
+            checks.append(f"knowledge reloaded: {' and '.join(reloaded)} changed")
         trace["checks"] = checks
         latency_ms = round((time.perf_counter() - start) * 1000)
         logger.log(state.get("session_id", "terminal"), message, answer, trace, latency_ms)

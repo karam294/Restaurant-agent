@@ -47,8 +47,24 @@ def allergen_text(found):
 
 class MenuAgent:
     def __init__(self):
+        self.signature = kg.files_signature()        # when the menu files last changed
         self.graph = kg.load_graph()
         self.names = kg.dish_names(self.graph)       # every name or alias -> the dish
+
+    def refresh(self):
+        """Load the graph again if a menu file changed since we loaded it. Returns True if it did.
+        A file saved with a mistake (or empty) keeps the last good menu, and is tried again next message."""
+        signature = kg.files_signature()
+        if signature == self.signature:
+            return False
+        try:
+            graph = kg.load_graph()
+        except Exception:
+            return False
+        if not kg.all_dishes(graph):                 # an empty, half-saved file: keep the last good menu
+            return False
+        self.graph, self.names, self.signature = graph, kg.dish_names(graph), signature
+        return True
 
     def find_dish(self, message):
         text = " ".join(words_of(message))
