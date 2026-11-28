@@ -74,8 +74,9 @@ class BookingAgent:
         try:
             found = ask_json(prompt, SHAPE)                 # the AI fills in the form
         except Exception as error:                          # no internet, free limit reached...
-            return self.finish(state, "Sorry, I can't reach the booking system right now. "
-                                      "Please try again in a minute.", {"error": str(error)})
+            # The main and backup models both failed: pass the message on, so the orchestrator
+            # tries the next agent and then hands over to a person (slide 9). The draft is kept.
+            return {"status": "error", "answer": "", "data": {"AI error": str(error)}}
         data = {"AI understood": found, "AI model": llm.last_model}   # shows when the backup was used
         action = found["action"]
         if action == "other":
