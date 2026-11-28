@@ -3,3 +3,7 @@
   message: Can I bring my own birthday cake?
   expected: Refresh, type Yes, you can bring your own cake, no extra charge., le
   source: learning loop
+- id: learned-2
+  message: do you have a playground for kids
+  expected: yes we do have
+  source: learning loop
