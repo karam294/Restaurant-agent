@@ -31,6 +31,30 @@ OPTION_WORDS = {
     "staff": {"staff", "person", "manager", "human"},
 }
 ORDER_WORDS = {"first": 0, "1": 0, "former": 0, "second": 1, "2": 1, "latter": 1}
+# Greetings, thanks and goodbyes: a friendly reply instead of "I don't know"
+GREETING_WORDS = {"hi", "hello", "hey", "hiya", "marhaba", "salam", "morning", "afternoon", "evening"}
+THANKS_WORDS = {"thanks", "thank", "thx", "merci", "shukran"}
+BYE_WORDS = {"bye", "goodbye", "ciao"}
+FILLER_WORDS = {"good", "you", "so", "very", "much", "a", "lot", "there", "again", "no", "all",
+                "for", "the", "your", "help", "and", "great", "have", "nice", "day", "night"}
+
+
+def small_talk(message, name):
+    """A friendly reply if the message is ONLY a greeting, thanks or goodbye, else None.
+    "Hello, is the falafel sesame-free?" is a real question, so it gets None."""
+    for sign in "?!.,'":
+        message = message.replace(sign, " ")
+    words = set(message.lower().split())
+    if not words or not words <= GREETING_WORDS | THANKS_WORDS | BYE_WORDS | FILLER_WORDS:
+        return None
+    if words & BYE_WORDS:
+        return f"Goodbye, and thank you for choosing {name}!"
+    if words & THANKS_WORDS:
+        return "You're welcome! Is there anything else I can help you with?"
+    if words & GREETING_WORDS:
+        return (f"Hello! Welcome to {name}. I can help with our menu and allergens, table bookings, "
+                "and opening hours, delivery or payment. What would you like to know?")
+    return None
 
 
 def says_yes(message):
@@ -45,6 +69,7 @@ class Orchestrator:
         self.agents = {name: available[name]() for name in client.config()["agents"]}   # chosen per client
         self.memory = learning.Memory()
         self.max_transfers = self.router.thresholds["max_transfers"]   # 3, from config.yaml
+        self.name = client.config()["name"].strip()
         handoff.init()
 
     def to_staff(self, question, state, trace, reason):
@@ -135,10 +160,18 @@ class Orchestrator:
                     return result["answer"], trace
                 state.pop("active_agent", None)   # the agent says it's not for it: use the router
 
+        # Greetings and thanks get a friendly reply (the monitoring panel showed they got "I don't know")
+        reply = small_talk(message, self.name)
+        if reply:
+            trace.update(handled_by="small talk", reason="greeting, thanks or goodbye")
+            return reply, trace
+
         # 3. Staff memory: has staff already answered a question like this?
         #    Never for allergen questions or questions about the last dish:
         #    those always come from the knowledge graph.
-        if not menu.find_allergen(message) and not about_last_dish:
+        #    Never when the router is sure the customer wants a person: a person must answer.
+        wants_person = decision["action"] == "route" and decision["intent"] == "staff"
+        if not menu.find_allergen(message) and not about_last_dish and not wants_person:
             learned = self.memory.lookup(message)
             if learned:
                 trace.update(handled_by="staff memory", reason="staff answered this before",

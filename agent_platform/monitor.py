@@ -7,11 +7,12 @@ from datetime import date
 
 from agent_platform.logger import TRACE_FILE
 
-AGENTS = {"menu", "info", "booking", "staff memory"}        # answered without a person
+AGENTS = {"menu", "info", "booking", "staff memory", "small talk"}   # answered without a person
 DONT_KNOW = {"router found no match", "no agent could answer"}
 # Who handled the message, in words the owner understands
 LABELS = {"menu": "Menu agent", "info": "Info agent", "booking": "Booking agent",
           "staff memory": "Staff memory", "staff": "Staff", "input guard": "Blocked",
+          "small talk": "Greeting / thanks",
           "orchestrator": "Question back / I don't know"}
 
 

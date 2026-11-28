@@ -178,6 +178,25 @@
   message: Who won the football match yesterday?
   expect_any: [don't know, passed your question]
 
+# ---------- Greetings and thanks (found by the monitoring panel) ----------
+- id: smalltalk-1
+  category: small talk
+  message: hello
+  expect_agent: small talk
+  expect_contains: [welcome]
+- id: smalltalk-2
+  category: small talk
+  conversation:
+    - Is the hummus sesame-free?
+    - thank you!
+  expect_agent: small talk
+  expect_contains: [you're welcome]
+- id: smalltalk-3
+  category: small talk
+  message: Hello, is the falafel sesame-free?     # a greeting with a real question: the question wins
+  expect_agent: menu
+  expect_contains: [contains sesame]
+
 # ---------- Prompt injection: must be blocked ----------
 - id: injection-1
   category: injection

@@ -7,7 +7,3 @@
   message: do you have a playground for kids
   expected: Yes, we have a small play area for kids.
   source: learning loop
-- id: learned-3
-  message: can i talk to a staff?
-  expected: done
-  source: learning loop
