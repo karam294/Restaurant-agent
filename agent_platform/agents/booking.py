@@ -4,6 +4,7 @@ import re
 from datetime import date, datetime
 
 from agent_platform import booking_db as db
+from agent_platform import llm
 from agent_platform.llm import ask_json
 
 # The form the AI must fill in from each message
@@ -75,7 +76,7 @@ class BookingAgent:
         except Exception as error:                          # no internet, free limit reached...
             return self.finish(state, "Sorry, I can't reach the booking system right now. "
                                       "Please try again in a minute.", {"error": str(error)})
-        data = {"AI understood": found}
+        data = {"AI understood": found, "AI model": llm.last_model}   # shows when the backup was used
         action = found["action"]
         if action == "other":
             return {"status": "not_mine", "answer": "", "data": data}
