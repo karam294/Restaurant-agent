@@ -31,6 +31,14 @@ def money(price):
     return f"${price:.2f}"
 
 
+def allergen_text(found):
+    """[("tree nuts", "pistachio"), ("tree nuts", "walnuts")] -> "tree nuts (from pistachio, walnuts)" """
+    sources = {}
+    for allergen, source in found:
+        sources.setdefault(allergen, []).append(source)
+    return ", ".join(f"{a} (from {', '.join(s)})" for a, s in sources.items()) or "none recorded"
+
+
 class MenuAgent:
     def __init__(self):
         self.graph = kg.load_graph()
@@ -94,7 +102,7 @@ class MenuAgent:
             info = kg.details(self.graph, dish)
             found = kg.allergens_of(self.graph, dish)
             data.update(info)
-            allergens = ", ".join(f"{a} (from {s})" for a, s in found) or "none recorded"
+            allergens = allergen_text(found)
             answer = (f"The {dish} costs {money(info['price'])} and is made with "
                       f"{', '.join(info['made with'])}. Allergens: {allergens}.")
             if not kg.is_verified(self.graph, dish):

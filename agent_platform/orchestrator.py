@@ -22,6 +22,14 @@ HANDED_OVER = ("I've passed your question to our staff, with a short summary so 
                "have to repeat yourself. Their answer will appear here.")
 NEW_TOPIC = 0.80   # to interrupt an ongoing task, the router must be at least this sure
 YES_WORDS = {"yes", "yeah", "yep", "ok", "okay", "sure", "please"}
+# Words that point to one of the options when we asked "is it about A or B?"
+OPTION_WORDS = {
+    "menu": {"menu", "food", "dish", "dishes"},
+    "booking": {"booking", "book", "table", "reservation"},
+    "info": {"hours", "delivery", "payment", "open", "info"},
+    "staff": {"staff", "person", "manager", "human"},
+}
+ORDER_WORDS = {"first": 0, "1": 0, "former": 0, "second": 1, "2": 1, "latter": 1}
 
 
 def says_yes(message):
@@ -65,6 +73,10 @@ class Orchestrator:
 
     def route(self, message, state):
         decision = self.router.decide(message)
+        # The router is unsure, but the message names a dish or an allergen: it's about the menu
+        menu = self.agents["menu"]
+        if decision["action"] != "route" and (menu.find_dish(message) or menu.find_allergen(message)):
+            decision = dict(decision, action="route", intent="menu", overruled="dish or allergen named")
         trace = {"router": decision}            # everything that happened, for the inside view
 
         # 0. We offered staff in our last answer, and the customer says yes
@@ -74,9 +86,10 @@ class Orchestrator:
 
         # 1. We asked "is it about A or B?" and this message is the answer.
         #    We then handle the ORIGINAL question, so the customer doesn't have to repeat it.
+        #    A long message that names neither option is a new question instead.
         clarify = state.pop("clarify", None)
         clear_new_question = decision["action"] == "route" and decision["score"] >= NEW_TOPIC
-        if clarify and not clear_new_question:
+        if clarify and self.answers_clarify(message, clarify["options"]) and not clear_new_question:
             chosen = self.pick_option(message, clarify["options"])
             if chosen == "staff":
                 return self.to_staff(clarify["message"], state, trace, "customer chose staff")
@@ -121,20 +134,29 @@ class Orchestrator:
         if decision["intent"] == "staff":
             return self.to_staff(message, state, trace, "customer asked for a person")
 
-        return self.try_agents(message, state, trace, self.ranked(decision), "router")
+        order = [decision["intent"]] + [i for i in self.ranked(decision) if i != decision["intent"]]
+        return self.try_agents(message, state, trace, order, decision.get("overruled", "router"))
 
     def ranked(self, decision):
         """All intents, best router score first."""
         return sorted(decision["all"], key=decision["all"].get, reverse=True)
 
+    def answers_clarify(self, message, options):
+        """Is this message a reply to "A or B?" (short, or naming an option), or a new question?"""
+        words = set(message.lower().replace(",", " ").replace(".", " ").split())
+        if len(words) <= 3 or words & set(ORDER_WORDS):
+            return True
+        return any(words & OPTION_WORDS[option] for option in options)
+
     def pick_option(self, reply, options):
         """Which of the two options did the customer mean?"""
         words = set(reply.lower().replace(",", " ").replace(".", " ").split())
-        if words & {"first", "1", "former"}:
-            return options[0]
-        if words & {"second", "2", "latter"}:
-            return options[1]
-        scores = self.router.scores(reply)      # "the menu" is closest to the menu examples
+        for word in words & set(ORDER_WORDS):           # "the first one"
+            return options[ORDER_WORDS[word]]
+        for option in options:                          # "the menu", "a table"
+            if words & OPTION_WORDS[option]:
+                return option
+        scores = self.router.scores(reply)              # otherwise: closest examples
         return max(options, key=lambda intent: scores[intent])
 
     def try_agents(self, message, state, trace, ranked, first_reason):
