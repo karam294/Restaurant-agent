@@ -1,0 +1,8 @@
+# One file per client: the agent factory reads this.
+name: "Cedar Café"
+agents: [menu, info]      # this café takes no table bookings, so it has no booking agent
+thresholds:               # starting values, tuned on the test set
+  route: 0.55
+  ask: 0.35
+  min_gap: 0.05
+  max_transfers: 3

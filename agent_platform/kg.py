@@ -7,7 +7,7 @@ from agent_platform import client
 MENU_FILE = client.CLIENT_DIR / "menu.ttl"
 
 PREFIXES = """
-PREFIX : <http://olivethyme.example/menu#>
+PREFIX : <http://agentfactory.example/menu#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 """
 

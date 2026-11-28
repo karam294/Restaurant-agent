@@ -3,7 +3,7 @@
 # and runs the safety checks and the log around every message.
 import time
 
-from agent_platform import handoff, learning, logger, safety
+from agent_platform import client, handoff, learning, logger, safety
 from agent_platform.agents.booking import BookingAgent
 from agent_platform.agents.info import InfoAgent
 from agent_platform.agents.menu import MenuAgent
@@ -40,7 +40,8 @@ def says_yes(message):
 class Orchestrator:
     def __init__(self):
         self.router = Router()
-        self.agents = {"menu": MenuAgent(), "info": InfoAgent(), "booking": BookingAgent()}
+        available = {"menu": MenuAgent, "info": InfoAgent, "booking": BookingAgent}
+        self.agents = {name: available[name]() for name in client.config()["agents"]}   # chosen per client
         self.memory = learning.Memory()
         self.max_transfers = self.router.thresholds["max_transfers"]   # 3, from config.yaml
         handoff.init()
@@ -164,7 +165,7 @@ class Orchestrator:
         After MAX_TRANSFERS passes without an answer, the last pass goes to staff."""
         tried = []
         for intent in ranked:
-            if intent == "staff":
+            if intent == "staff" or intent not in self.agents:
                 continue
             result = self.agents[intent].handle(message, state)
             tried.append(f"{intent}: {result['status']}")

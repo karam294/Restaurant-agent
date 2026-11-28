@@ -1,0 +1,32 @@
+@prefix : <http://agentfactory.example/menu#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# Cedar Café's own knowledge. Allergens and basic ingredients come from
+# clients/_shared/allergens.ttl, shared with every other client.
+
+# ---------- This café's own ingredients ----------
+:Croissant  a :Ingredient ; rdfs:label "croissant" ;     :contains :WheatFlour, :Butter .
+:Markouk    a :Ingredient ; rdfs:label "markouk bread" ; :contains :WheatFlour .
+:Espresso   a :Ingredient ; rdfs:label "espresso" .
+:Banana     a :Ingredient ; rdfs:label "banana" .
+:Strawberry a :Ingredient ; rdfs:label "strawberry" .
+:Honey      a :Ingredient ; rdfs:label "honey" .
+
+# ---------- Menu ----------
+:CheeseCroissant a :Dish ; rdfs:label "cheese croissant" ; :category "bakery" ; :price 3.5 ;
+    :alias "croissant" ;
+    :ingredientsVerified true ;
+    :contains :Croissant, :Akkawi .
+
+:LabnehWrap a :Dish ; rdfs:label "labneh wrap" ; :category "main" ; :price 4.5 ;
+    :ingredientsVerified true ;
+    :contains :Markouk, :Yogurt, :Mint, :Cucumber, :OliveOil .
+
+:FruitSalad a :Dish ; rdfs:label "fruit salad" ; :category "dessert" ; :price 4.0 ;
+    :ingredientsVerified true ;
+    :contains :Banana, :Strawberry, :Honey .
+
+:Latte a :Dish ; rdfs:label "latte" ; :category "drinks" ; :price 3.0 ;
+    :alias "coffee" ;
+    :ingredientsVerified true ;
+    :contains :Espresso, :MilkDrink .

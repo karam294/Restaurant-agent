@@ -8,7 +8,8 @@ from pathlib import Path
 
 import yaml
 
-from agent_platform.booking_db import DB_FILE, connect
+from agent_platform import client, handoff
+from agent_platform.booking_db import DB_FILE, connect, init_db
 from agent_platform.handoff import HANDOFF_DB
 from agent_platform.orchestrator import Orchestrator
 
@@ -77,6 +78,8 @@ def summary(results):
 
 def cleanup():
     """Remove what the tests left behind: test bookings and test handoffs."""
+    init_db()                  # make sure both tables exist, even for a client without bookings
+    handoff.init()
     with connect(DB_FILE) as con:
         con.execute("UPDATE bookings SET status = 'cancelled' WHERE phone = ?", (TEST_PHONE,))
     with connect(HANDOFF_DB) as con:
@@ -84,6 +87,9 @@ def cleanup():
 
 
 if __name__ == "__main__":
+    if client.CLIENT != "olive_thyme":
+        raise SystemExit(f"These tests are written for Olive & Thyme, but CLIENT is set to "
+                         f"'{client.CLIENT}'. Run 'set CLIENT=' or open a new terminal, then try again.")
     runs = int(sys.argv[1]) if len(sys.argv) > 1 else 1
     orchestrator = Orchestrator()
     cases = load_cases()

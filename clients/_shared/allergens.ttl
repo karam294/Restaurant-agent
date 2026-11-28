@@ -1,4 +1,4 @@
-@prefix : <http://olivethyme.example/menu#> .
+@prefix : <http://agentfactory.example/menu#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 # Public knowledge, shared by every client of the platform.
