@@ -1,5 +1,6 @@
 # The log: one JSON line per message in data/trace.jsonl, with every step the system
-# took (guard, router, agent, checks) and how long it took. Phone numbers are masked.
+# took (guard, router, agent, checks) and how long it took. Phone numbers in the
+# customer's message and in the reply are masked.
 import json
 import re
 from datetime import datetime
@@ -19,17 +20,17 @@ def log(session, message, answer, trace, latency_ms):
     record = {
         "time": datetime.now().isoformat(timespec="seconds"),
         "session": session,
-        "message": message,
+        "message": mask_phones(message),
         "handled_by": trace.get("handled_by"),
         "reason": trace.get("reason"),
         "router": {"action": router["action"], "intent": router["intent"],
                    "score": router["score"], "gap": router["gap"]},
         "agent_status": trace.get("agent", {}).get("status"),
         "checks": trace.get("checks", []),
-        "answer": answer,
+        "answer": mask_phones(answer),
         "latency_ms": latency_ms,
     }
-    line = mask_phones(json.dumps(record, ensure_ascii=False, default=str))
+    line = json.dumps(record, ensure_ascii=False, default=str)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     with open(TRACE_FILE, "a", encoding="utf-8") as file:
         file.write(line + "\n") 
