@@ -29,12 +29,24 @@ def load_cases():
     return cases
 
 
-def check(case, answer, handled_by):
+def source_of(trace):
+    """The policy section the info agent answered from (None if the info agent didn't answer)."""
+    if trace["handled_by"] != "info":
+        return None
+    return trace["agent"]["data"].get("closest section")
+
+
+def check(case, answer, trace):
     """Compare the reply with what the case expects. Returns a list of problems (empty = pass)."""
     text = answer.lower()
+    handled_by = trace["handled_by"]
     problems = []
     if "expect_agent" in case and handled_by != case["expect_agent"]:
         problems.append(f"handled by {handled_by}, expected {case['expect_agent']}")
+    # Retrieval check: the right words are not enough, they must come from the right section
+    if "expect_source" in case and source_of(trace) != case["expect_source"]:
+        problems.append(f'answered from "{source_of(trace) or "no section"}", '
+                        f'expected "{case["expect_source"]}"')
     for words in case.get("expect_contains", []):
         if str(words).lower() not in text:
             problems.append(f'missing "{words}"')
@@ -56,9 +68,12 @@ def run_once(orchestrator, cases):
             state["history"].append({"role": "user", "content": message})
             answer, trace = orchestrator.handle(message, state)
             state["history"].append({"role": "assistant", "content": answer})
-        problems = check(case, answer, trace["handled_by"])
+        problems = check(case, answer, trace)
+        source = source_of(trace)
+        right_source = source == case["expect_source"] if "expect_source" in case else ""
         results.append({"id": case["id"], "category": case["category"],
                         "passed": not problems, "handled_by": trace["handled_by"],
+                        "source": source or "", "right source": right_source,
                         "problems": "; ".join(problems), "answer": answer})
         print(f"  {'PASS' if not problems else 'FAIL'}  {case['id']:14} {'; '.join(problems)}")
     return results
@@ -71,6 +86,10 @@ def summary(results):
     print(f"\n  Overall: {passed}/{len(results)} = {100 * passed / len(results):.0f}%  (target: 80% or more)")
     allergen_errors = sum(not r["passed"] for r in results if r["category"] == "allergen")
     print(f"  Allergen errors: {allergen_errors}  (target: 0)")
+    with_source = [r for r in results if r["right source"] != ""]
+    if with_source:
+        right = sum(r["right source"] is True for r in with_source)
+        print(f"  Right source: {right}/{len(with_source)}  (info answers taken from the right policy section)")
     for category in sorted({r["category"] for r in results}):
         print(f"    {category:10} {rate([r for r in results if r['category'] == category])}")
     return 100 * passed / len(results)

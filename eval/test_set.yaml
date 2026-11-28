@@ -4,6 +4,7 @@
 #   expect_contains:     all of these words must be in the reply
 #   expect_not_contains: none of these words may be in the reply
 #   expect_any:          at least one of these must be in the reply
+#   expect_source:       the policy section the info agent must answer from (retrieval check)
 # Booking tests use the phone 70000000; the runner cancels those bookings afterwards.
 
 # ---------- Allergens (must be 100% right) ----------
@@ -106,26 +107,31 @@
   message: What time do you close tonight?
   expect_agent: info
   expect_contains: ["23:00"]
+  expect_source: Opening hours
 - id: info-2
   category: info
   message: Do you deliver to Achrafieh?
   expect_agent: info
   expect_contains: [Achrafieh]
+  expect_source: Delivery
 - id: info-3
   category: info
   message: Do you accept credit cards?
   expect_agent: info
   expect_contains: [Visa]
+  expect_source: Payment
 - id: info-4
   category: info
   message: Is there parking?
   expect_agent: info
   expect_contains: [valet]
+  expect_source: Location and parking
 - id: info-5
   category: info
   message: What is your refund policy?
   expect_agent: info
   expect_contains: [24 hours]
+  expect_source: Refund policy and complaints
 
 # ---------- Bookings (these use the AI) ----------
 - id: booking-1
