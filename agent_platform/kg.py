@@ -57,6 +57,35 @@ SELECT ?name ?label WHERE {
 }
 """
 
+# ---------- Knowledge checks (slide 5: rules flag conflicts, the owner decides) ----------
+# 1. A label on the menu says "free of X", but the rule found X in the recipe.
+LABEL_CONFLICTS = PREFIXES + """
+SELECT ?dishName ?allergenName WHERE {
+    ?dish a :Dish ; rdfs:label ?dishName ;
+          :claimsFreeOf ?allergen ;
+          :dishHasAllergen ?allergen .
+    ?allergen rdfs:label ?allergenName .
+}
+ORDER BY ?dishName
+"""
+
+# 2. A dish uses an ingredient the knowledge base knows nothing about (a typo, or a
+#    missing file), so its allergens cannot be known.
+UNKNOWN_INGREDIENTS = PREFIXES + """
+SELECT DISTINCT ?dishName ?ingredient WHERE {
+    ?dish a :Dish ; rdfs:label ?dishName ; :contains+ ?ingredient .
+    FILTER NOT EXISTS { ?ingredient rdfs:label ?anyName }
+}
+ORDER BY ?dishName
+"""
+
+HAS_UNKNOWN_INGREDIENT = PREFIXES + """
+ASK {
+    ?dish rdfs:label ?name ; :contains+ ?ingredient .
+    FILTER NOT EXISTS { ?ingredient rdfs:label ?anyName }
+}
+"""
+
 # What goes into the dish (its direct parts), and its price
 DETAILS = PREFIXES + """
 SELECT ?price ?part WHERE {
@@ -109,14 +138,31 @@ def details(graph, dish_name):
     return {"price": float(rows[0].price), "made with": sorted(str(row.part) for row in rows)}
 
 
+def has_unknown_ingredient(graph, dish_name):
+    return graph.query(HAS_UNKNOWN_INGREDIENT, initBindings={"name": Literal(dish_name)}).askAnswer
+
+
+def warnings(graph):
+    """Problems in the knowledge itself, for staff to fix. An empty list means all is fine."""
+    found = []
+    for row in graph.query(LABEL_CONFLICTS):
+        found.append(f"The menu labels the {row.dishName} as free of {row.allergenName}, "
+                     f"but its recipe contains {row.allergenName}.")
+    for row in graph.query(UNKNOWN_INGREDIENTS):
+        name = str(row.ingredient).split("#")[-1]
+        found.append(f"The {row.dishName} uses '{name}', an ingredient the knowledge base does not "
+                     "know, so its allergens cannot be checked.")
+    return found
+
+
 # "Is the hummus sesame-free?"  ->  "contains", "free" or "unknown"
 def check_dish(graph, dish_name, allergen_name):
     found = [allergen for allergen, _ in allergens_of(graph, dish_name)]
     if allergen_name in found:
         return "contains"
-    if is_verified(graph, dish_name):
+    if is_verified(graph, dish_name) and not has_unknown_ingredient(graph, dish_name):
         return "free"
-    return "unknown"      # nothing recorded, but the list is not verified: never say "free"
+    return "unknown"      # not verified, or an ingredient we don't know: never say "free"
 
 
 # "I'm allergic to sesame, what can I eat?"
@@ -145,3 +191,8 @@ if __name__ == "__main__":
     print("  Can't confirm:", ", ".join(unsure))
     print()
     print("Details of the fattoush:", details(graph, "fattoush"))
+    print()
+    problems = warnings(graph)
+    print(f"Knowledge warnings: {len(problems)}")
+    for problem in problems:
+        print("  -", problem)

@@ -15,8 +15,11 @@
 
 # ---------- Dishes ----------
 # category: mezze, main, bakery or dessert.   alias: other names customers use for the dish.
+# claimsFreeOf: a label printed on the menu, like "nut-free". The staff page warns if a
+# label contradicts what the recipe really contains.
 
 :Hummus a :Dish ; rdfs:label "hummus" ; :category "mezze" ; :price 6.0 ;
+    :claimsFreeOf :Gluten, :TreeNuts ;
     :ingredientsVerified true ;
     :contains :Chickpeas, :Tahini, :Lemon, :Garlic, :OliveOil .
 
@@ -26,14 +29,17 @@
     :contains :Eggplant, :Tahini, :Lemon, :Garlic, :OliveOil .
 
 :Tabbouleh a :Dish ; rdfs:label "tabbouleh" ; :category "mezze" ; :price 7.0 ;
+    :claimsFreeOf :TreeNuts ;
     :ingredientsVerified true ;
     :contains :Bulgur, :Parsley, :Tomato, :Onion, :Lemon, :OliveOil .
 
 :Fattoush a :Dish ; rdfs:label "fattoush" ; :category "mezze" ; :price 6.5 ;
+    :claimsFreeOf :TreeNuts ;
     :ingredientsVerified true ;
     :contains :Lettuce, :Tomato, :Cucumber, :Radish, :Sumac, :PitaBread .
 
 :Labneh a :Dish ; rdfs:label "labneh" ; :category "mezze" ; :price 5.0 ;
+    :claimsFreeOf :Gluten, :TreeNuts ;
     :ingredientsVerified true ;
     :contains :Yogurt, :OliveOil, :Mint .
 
@@ -80,5 +86,6 @@
     :contains :MilkDrink, :Cornstarch, :Sugar, :Pistachio .
 
 :Baklava a :Dish ; rdfs:label "baklava" ; :category "dessert" ; :price 5.0 ;
+    :claimsFreeOf :TreeNuts ;   # DELIBERATE MISTAKE for the demo: the staff page flags it. Delete after presenting.
     :ingredientsVerified true ;
     :contains :FiloPastry, :Walnuts, :Pistachio, :Sugar .

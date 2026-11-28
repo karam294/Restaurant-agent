@@ -3,11 +3,20 @@ import json
 
 import streamlit as st
 
-from agent_platform import client, control, handoff, learning
+from agent_platform import client, control, handoff, kg, learning
 
 st.set_page_config(page_title="Staff panel", layout="wide")
 st.title(f"Staff panel: {client.config()['name']}")
 handoff.init()
+
+# ---------- Knowledge warnings (slide 5: rules flag conflicts, the owner decides) ----------
+problems = kg.warnings(kg.load_graph())
+if problems:
+    with st.expander(f"Knowledge warnings: {len(problems)} to check", expanded=True):
+        for problem in problems:
+            st.warning(problem)
+else:
+    st.caption("Knowledge check: no contradictions or unknown ingredients in the menu.")
 
 # ---------- The Stop switch (slide 7) ----------
 if control.is_stopped():
