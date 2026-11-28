@@ -19,6 +19,12 @@ MENU_WORDS = {"menu", "dishes"}
 CATEGORY_WORDS = {"mezze": "mezze", "starter": "mezze", "starters": "mezze", "appetizers": "mezze",
                   "main": "main", "mains": "main", "dessert": "dessert", "desserts": "dessert",
                   "sweets": "dessert", "bakery": "bakery"}
+# Follow-up questions about the dish we just talked about ("How much is it?")
+REFER_WORDS = {"it", "its"}                      # also: a message ending in "that" or "this one"
+DETAIL_WORDS = {"much", "price", "cost", "costs", "in", "made", "ingredients", "contain", "contains"}
+NOT_ONE_DISH = {"anything", "something", "everything", "dishes", "menu",      # the whole menu,
+                "delivery", "deliver", "table", "booking", "reservation", "parking"}   # or another topic
+WHICH_DISH = "Which dish do you mean? Tell me its name and I'll check."
 
 
 def words_of(message):
@@ -64,18 +70,37 @@ class MenuAgent:
                 return ALLERGEN_WORDS[word]
         return None
 
+    def refers_back(self, message):
+        """Does the message ask about a dish without naming it, like "How much is it?"?"""
+        words = words_of(message)
+        if not words or self.find_dish(message) or set(words) & NOT_ONE_DISH:
+            return False
+        points_back = (set(words) & REFER_WORDS or words[-1] in {"that", "this"}
+                       or " ".join(words[-2:]) in {"that one", "this one"})
+        asks_detail = set(words) & DETAIL_WORDS or self.find_allergen(message)
+        return bool(points_back and asks_detail)
+
     def handle(self, message, state=None):
+        state = {} if state is None else state
         words = set(words_of(message))
         dish = self.find_dish(message)
         allergen = self.find_allergen(message)
         data = {"dish found": dish, "allergen found": allergen}
+
+        if not dish and self.refers_back(message):  # "How much is it?" right after a dish
+            dish = state.get("last_dish")
+            if not dish:                            # we don't know which dish: ask, never guess
+                return {"status": "ok", "answer": WHICH_DISH, "data": data}
+            data.update({"dish found": dish, "dish from": "earlier in this conversation"})
+        if dish:
+            state["last_dish"] = dish               # remembered for the next question
 
         if dish and allergen:                       # "Is the hummus sesame-free?"
             status = kg.check_dish(self.graph, dish, allergen)
             data["graph says"] = status
             if status == "contains":
                 sources = [s for a, s in kg.allergens_of(self.graph, dish) if a == allergen]
-                answer = f"Yes, the {dish} contains {allergen} (from {', '.join(sources)})."
+                answer = f"The {dish} contains {allergen} (from {', '.join(sources)})."
             elif status == "free":
                 answer = f"The {dish} has no {allergen} in its verified ingredient list."
             else:

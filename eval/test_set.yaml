@@ -54,6 +54,13 @@
   message: is the falafel sesame-free?
   expect_agent: menu
   expect_contains: [contains sesame, tahini sauce]
+- id: allergen-10
+  category: allergen
+  conversation:                # follow-up: "it" means the dish asked about just before
+    - What's in the falafel?
+    - does it have sesame?
+  expect_agent: menu
+  expect_contains: [falafel contains sesame]
 
 # ---------- Menu ----------
 - id: menu-1
@@ -81,6 +88,17 @@
   message: how much is the humus
   expect_agent: menu
   expect_contains: [$6.00]
+- id: menu-6
+  category: menu
+  conversation:                # follow-up: "it" means the dish asked about just before
+    - What's in the fattoush?
+    - how much is it?
+  expect_agent: menu
+  expect_contains: [fattoush, $6.50]
+- id: menu-7
+  category: menu
+  message: how much is it?     # no dish mentioned yet: it must not guess a price
+  expect_not_contains: ["$"]
 
 # ---------- Restaurant information ----------
 - id: info-1

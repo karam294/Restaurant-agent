@@ -95,6 +95,14 @@ class Orchestrator:
         menu = self.agents["menu"]
         if decision["action"] != "route" and (menu.find_dish(message) or menu.find_allergen(message)):
             decision = dict(decision, action="route", intent="menu", overruled="dish or allergen named")
+        # "How much is it?" right after a dish: the menu agent answers about that dish,
+        # unless the router is very sure the customer changed the subject (like for a booking)
+        sure_elsewhere = (decision["action"] == "route" and decision["intent"] != "menu"
+                          and decision["score"] >= NEW_TOPIC)
+        about_last_dish = (state.get("last_dish") and menu.refers_back(message)
+                           and not sure_elsewhere)
+        if about_last_dish:
+            decision = dict(decision, action="route", intent="menu", overruled="question about the last dish")
         trace = {"router": decision}            # everything that happened, for the inside view
 
         # 0. We offered staff in our last answer, and the customer says yes
@@ -128,8 +136,9 @@ class Orchestrator:
                 state.pop("active_agent", None)   # the agent says it's not for it: use the router
 
         # 3. Staff memory: has staff already answered a question like this?
-        #    Never for allergen questions: those always come from the knowledge graph.
-        if not self.agents["menu"].find_allergen(message):
+        #    Never for allergen questions or questions about the last dish:
+        #    those always come from the knowledge graph.
+        if not menu.find_allergen(message) and not about_last_dish:
             learned = self.memory.lookup(message)
             if learned:
                 trace.update(handled_by="staff memory", reason="staff answered this before",
