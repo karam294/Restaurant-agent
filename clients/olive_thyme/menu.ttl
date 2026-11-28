@@ -6,22 +6,120 @@
 :Gluten   a :Allergen ; rdfs:label "gluten" .
 :Milk     a :Allergen ; rdfs:label "milk" .
 :TreeNuts a :Allergen ; rdfs:label "tree nuts" .
+:Fish     a :Allergen ; rdfs:label "fish" .
 
-# ---------- Ingredients (and the allergen each one carries) ----------
+# ---------- Basic ingredients (and the allergen each one carries) ----------
+:Tahini      a :Ingredient ; rdfs:label "tahini" ;        :hasAllergen :Sesame .
+:SesameSeeds a :Ingredient ; rdfs:label "sesame seeds" ;  :hasAllergen :Sesame .
+:WheatFlour  a :Ingredient ; rdfs:label "wheat flour" ;   :hasAllergen :Gluten .
+:Bulgur      a :Ingredient ; rdfs:label "bulgur" ;        :hasAllergen :Gluten .
+:Semolina    a :Ingredient ; rdfs:label "semolina" ;      :hasAllergen :Gluten .
+:Akkawi      a :Ingredient ; rdfs:label "akkawi cheese" ; :hasAllergen :Milk .
+:Yogurt      a :Ingredient ; rdfs:label "yogurt" ;        :hasAllergen :Milk .
+:Butter      a :Ingredient ; rdfs:label "butter" ;        :hasAllergen :Milk .
+:MilkDrink   a :Ingredient ; rdfs:label "milk" ;          :hasAllergen :Milk .
+:Pistachio   a :Ingredient ; rdfs:label "pistachio" ;     :hasAllergen :TreeNuts .
+:Walnuts     a :Ingredient ; rdfs:label "walnuts" ;       :hasAllergen :TreeNuts .
+:PineNuts    a :Ingredient ; rdfs:label "pine nuts" ;     :hasAllergen :TreeNuts .
+:WhiteFish   a :Ingredient ; rdfs:label "white fish" ;    :hasAllergen :Fish .
+
 :Chickpeas a :Ingredient ; rdfs:label "chickpeas" .
-:Tahini    a :Ingredient ; rdfs:label "tahini" ;        :hasAllergen :Sesame .
-:Bulgur    a :Ingredient ; rdfs:label "bulgur" ;        :hasAllergen :Gluten .
+:FavaBeans a :Ingredient ; rdfs:label "fava beans" .
+:Eggplant  a :Ingredient ; rdfs:label "eggplant" .
 :Parsley   a :Ingredient ; rdfs:label "parsley" .
-:Akkawi    a :Ingredient ; rdfs:label "akkawi cheese" ; :hasAllergen :Milk .
-:Semolina  a :Ingredient ; rdfs:label "semolina" ;      :hasAllergen :Gluten .
-:Pistachio a :Ingredient ; rdfs:label "pistachio" ;     :hasAllergen :TreeNuts .
+:Mint      a :Ingredient ; rdfs:label "mint" .
+:Tomato    a :Ingredient ; rdfs:label "tomato" .
+:Cucumber  a :Ingredient ; rdfs:label "cucumber" .
+:Lettuce   a :Ingredient ; rdfs:label "lettuce" .
+:Radish    a :Ingredient ; rdfs:label "radish" .
+:Onion     a :Ingredient ; rdfs:label "onion" .
+:Garlic    a :Ingredient ; rdfs:label "garlic" .
+:Lemon     a :Ingredient ; rdfs:label "lemon" .
+:OliveOil  a :Ingredient ; rdfs:label "olive oil" .
+:Sumac     a :Ingredient ; rdfs:label "sumac" .
+:Thyme     a :Ingredient ; rdfs:label "thyme" .
+:Rice      a :Ingredient ; rdfs:label "rice" .
+:Lamb      a :Ingredient ; rdfs:label "lamb" .
+:Chicken   a :Ingredient ; rdfs:label "chicken" .
+:Pickles   a :Ingredient ; rdfs:label "pickles" .
+:Sugar     a :Ingredient ; rdfs:label "sugar syrup" .
+:Cornstarch a :Ingredient ; rdfs:label "cornstarch" .
 
-# ---------- Dishes (and what each one contains) ----------
-:Hummus    a :Dish ; rdfs:label "hummus" ;    :price 6.0 ; :ingredientsVerified true ;
-           :contains :Chickpeas, :Tahini .
-:Tabbouleh a :Dish ; rdfs:label "tabbouleh" ; :price 7.0 ; :ingredientsVerified true ;
-           :contains :Bulgur, :Parsley .
-:Knafeh    a :Dish ; rdfs:label "knafeh" ;    :price 5.0 ; :ingredientsVerified false ;
-           :contains :Akkawi, :Semolina, :Pistachio .
-:Falafel   a :Dish ; rdfs:label "falafel" ;   :price 5.0 ; :ingredientsVerified true ;
-           :contains :Chickpeas, :Tahini .           
+# ---------- Prepared ingredients, made of other ingredients ----------
+:PitaBread   a :Ingredient ; rdfs:label "pita bread" ;   :contains :WheatFlour .
+:FiloPastry  a :Ingredient ; rdfs:label "filo pastry" ;  :contains :WheatFlour, :Butter .
+:Zaatar      a :Ingredient ; rdfs:label "zaatar" ;       :contains :Thyme, :Sumac, :SesameSeeds .
+:TahiniSauce a :Ingredient ; rdfs:label "tahini sauce" ; :contains :Tahini, :Lemon, :Garlic .
+:GarlicSauce a :Ingredient ; rdfs:label "garlic sauce" ; :contains :Garlic, :OliveOil, :Lemon .
+:Tawook      a :Ingredient ; rdfs:label "chicken tawook" ; :contains :Chicken, :Yogurt, :Garlic .
+:Kafta       a :Ingredient ; rdfs:label "lamb kafta" ;   :contains :Lamb, :Onion, :Parsley .
+
+# ---------- Dishes ----------
+# category: mezze, main, bakery or dessert.   alias: other names customers use for the dish.
+
+:Hummus a :Dish ; rdfs:label "hummus" ; :category "mezze" ; :price 6.0 ;
+    :ingredientsVerified true ;
+    :contains :Chickpeas, :Tahini, :Lemon, :Garlic, :OliveOil .
+
+:BabaGhanoush a :Dish ; rdfs:label "baba ghanoush" ; :category "mezze" ; :price 6.5 ;
+    :alias "moutabal" ;
+    :ingredientsVerified true ;
+    :contains :Eggplant, :Tahini, :Lemon, :Garlic, :OliveOil .
+
+:Tabbouleh a :Dish ; rdfs:label "tabbouleh" ; :category "mezze" ; :price 7.0 ;
+    :ingredientsVerified true ;
+    :contains :Bulgur, :Parsley, :Tomato, :Onion, :Lemon, :OliveOil .
+
+:Fattoush a :Dish ; rdfs:label "fattoush" ; :category "mezze" ; :price 6.5 ;
+    :ingredientsVerified true ;
+    :contains :Lettuce, :Tomato, :Cucumber, :Radish, :Sumac, :PitaBread .
+
+:Labneh a :Dish ; rdfs:label "labneh" ; :category "mezze" ; :price 5.0 ;
+    :ingredientsVerified true ;
+    :contains :Yogurt, :OliveOil, :Mint .
+
+:Falafel a :Dish ; rdfs:label "falafel" ; :category "mezze" ; :price 5.0 ;
+    :ingredientsVerified true ;
+    :contains :Chickpeas, :FavaBeans, :Parsley, :Garlic, :TahiniSauce .
+
+:Kibbeh a :Dish ; rdfs:label "kibbeh" ; :category "mezze" ; :price 8.0 ;
+    :ingredientsVerified true ;
+    :contains :Bulgur, :Lamb, :Onion, :PineNuts .
+
+:CheeseRakakat a :Dish ; rdfs:label "cheese rakakat" ; :category "mezze" ; :price 6.0 ;
+    :alias "rakakat" ;
+    :ingredientsVerified true ;
+    :contains :Akkawi, :FiloPastry, :Parsley .
+
+:ManakishZaatar a :Dish ; rdfs:label "manakish zaatar" ; :category "bakery" ; :price 3.0 ;
+    :alias "manakish", "manoushe", "zaatar" ;
+    :ingredientsVerified true ;
+    :contains :WheatFlour, :Zaatar, :OliveOil .
+
+:ChickenShawarma a :Dish ; rdfs:label "chicken shawarma" ; :category "main" ; :price 9.0 ;
+    :alias "shawarma" ;
+    :ingredientsVerified true ;
+    :contains :Chicken, :GarlicSauce, :Pickles, :PitaBread .
+
+:MixedGrill a :Dish ; rdfs:label "mixed grill" ; :category "main" ; :price 15.0 ;
+    :alias "grill" ;
+    :ingredientsVerified true ;
+    :contains :Kafta, :Tawook, :GarlicSauce, :Tomato .
+
+:Sayadieh a :Dish ; rdfs:label "sayadieh" ; :category "main" ; :price 14.0 ;
+    :ingredientsVerified false ;
+    :contains :WhiteFish, :Rice, :Onion, :PineNuts .
+
+:Knafeh a :Dish ; rdfs:label "knafeh" ; :category "dessert" ; :price 5.0 ;
+    :alias "kunafa", "kenafeh" ;
+    :ingredientsVerified false ;
+    :contains :Akkawi, :Semolina, :Pistachio, :Sugar .
+
+:Mouhalabieh a :Dish ; rdfs:label "mouhalabieh" ; :category "dessert" ; :price 4.0 ;
+    :alias "muhallabia" ;
+    :ingredientsVerified true ;
+    :contains :MilkDrink, :Cornstarch, :Sugar, :Pistachio .
+
+:Baklava a :Dish ; rdfs:label "baklava" ; :category "dessert" ; :price 5.0 ;
+    :ingredientsVerified true ;
+    :contains :FiloPastry, :Walnuts, :Pistachio, :Sugar .

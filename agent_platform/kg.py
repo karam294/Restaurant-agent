@@ -4,44 +4,63 @@ from rdflib import Graph, Literal
 
 MENU_FILE = Path(__file__).parent.parent / "clients" / "olive_thyme" / "menu.ttl"
 
-# The rule: IF a dish contains an ingredient AND that ingredient has an allergen,
-#           THEN the dish has that allergen.
-RULE = """
+PREFIXES = """
 PREFIX : <http://olivethyme.example/menu#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+"""
+
+# The rule: IF a dish contains an ingredient (directly, or inside another ingredient,
+#           like sesame seeds inside zaatar) AND that ingredient has an allergen,
+#           THEN the dish has that allergen.   ("contains+" means: one or more steps)
+RULE = PREFIXES + """
 CONSTRUCT { ?dish :dishHasAllergen ?allergen }
 WHERE {
-    ?dish       :contains    ?ingredient .
+    ?dish a :Dish ;
+          :contains+ ?ingredient .
     ?ingredient :hasAllergen ?allergen .
 }
 """
 
-# A question: which allergens does this dish have, and from which ingredient?
-ALLERGENS_OF = """
-PREFIX : <http://olivethyme.example/menu#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?allergen ?ingredient WHERE {
+# Which allergens does this dish have, and where do they come from?
+ALLERGENS_OF = PREFIXES + """
+SELECT DISTINCT ?allergen ?source WHERE {
     ?dish rdfs:label ?name ;
           :dishHasAllergen ?a ;
-          :contains ?i .
+          :contains ?part .
+    ?part :contains* ?i .                 # the part itself, or something inside it
     ?i :hasAllergen ?a ;
        rdfs:label ?ingredient .
+    ?part rdfs:label ?partLabel .
     ?a rdfs:label ?allergen .
+    BIND(IF(?part = ?i, ?ingredient, CONCAT(?ingredient, " in the ", ?partLabel)) AS ?source)
 }
 """
 
-# NEW: a yes/no question: has the chef verified this dish's ingredient list?
-IS_VERIFIED = """
-PREFIX : <http://olivethyme.example/menu#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+IS_VERIFIED = PREFIXES + """
 ASK { ?dish rdfs:label ?name ; :ingredientsVerified true . }
 """
 
-# NEW: the names of all dishes on the menu
-ALL_DISHES = """
-PREFIX : <http://olivethyme.example/menu#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?name WHERE { ?dish a :Dish ; rdfs:label ?name . }
+ALL_DISHES = PREFIXES + """
+SELECT ?name ?price ?category WHERE {
+    ?dish a :Dish ; rdfs:label ?name ; :price ?price ; :category ?category .
+}
 ORDER BY ?name
+"""
+
+# Every name a customer might use for a dish: its label and its aliases
+DISH_NAMES = PREFIXES + """
+SELECT ?name ?label WHERE {
+    ?dish a :Dish ; rdfs:label ?label .
+    { ?dish rdfs:label ?name } UNION { ?dish :alias ?name }
+}
+"""
+
+# What goes into the dish (its direct parts), and its price
+DETAILS = PREFIXES + """
+SELECT ?price ?part WHERE {
+    ?dish rdfs:label ?name ; :price ?price ; :contains ?p .
+    ?p rdfs:label ?part .
+}
 """
 
 
@@ -55,20 +74,38 @@ def load_graph(menu_file=MENU_FILE):
 
 def allergens_of(graph, dish_name):
     rows = graph.query(ALLERGENS_OF, initBindings={"name": Literal(dish_name)})
-    return [(str(row.allergen), str(row.ingredient)) for row in rows]
+    return sorted((str(row.allergen), str(row.source)) for row in rows)
 
 
-# NEW
 def is_verified(graph, dish_name):
     return graph.query(IS_VERIFIED, initBindings={"name": Literal(dish_name)}).askAnswer
 
 
-# NEW
 def all_dishes(graph):
     return [str(row.name) for row in graph.query(ALL_DISHES)]
 
 
-# NEW: "Is the hummus sesame-free?"  ->  "contains", "free" or "unknown"
+def menu_with_prices(graph):
+    return [(str(row.name), float(row.price), str(row.category)) for row in graph.query(ALL_DISHES)]
+
+
+def dish_names(graph):
+    """{"manakish": "manakish zaatar", "manakish zaatar": "manakish zaatar", ...}"""
+    return {str(row.name): str(row.label) for row in graph.query(DISH_NAMES)}
+
+
+def dishes_with(graph, allergen_name):
+    return [dish for dish in all_dishes(graph) if check_dish(graph, dish, allergen_name) == "contains"]
+
+
+def details(graph, dish_name):
+    rows = list(graph.query(DETAILS, initBindings={"name": Literal(dish_name)}))
+    if not rows:
+        return None
+    return {"price": float(rows[0].price), "made with": sorted(str(row.part) for row in rows)}
+
+
+# "Is the hummus sesame-free?"  ->  "contains", "free" or "unknown"
 def check_dish(graph, dish_name, allergen_name):
     found = [allergen for allergen, _ in allergens_of(graph, dish_name)]
     if allergen_name in found:
@@ -78,7 +115,7 @@ def check_dish(graph, dish_name, allergen_name):
     return "unknown"      # nothing recorded, but the list is not verified: never say "free"
 
 
-# NEW: "I'm allergic to sesame, what can I eat?"
+# "I'm allergic to sesame, what can I eat?"
 def what_can_i_eat(graph, allergen_name):
     safe, unsure = [], []
     for dish in all_dishes(graph):
@@ -93,13 +130,14 @@ def what_can_i_eat(graph, allergen_name):
 # This part only runs when you start this file directly, to try it out.
 if __name__ == "__main__":
     graph = load_graph()
-
-    print("Is it sesame-free?")
-    for dish in all_dishes(graph):
-        print(f"  {dish}: {check_dish(graph, dish, 'sesame')}")
-
-    safe, unsure = what_can_i_eat(graph, "sesame")
+    print(len(all_dishes(graph)), "dishes on the menu\n")
+    for dish in ["manakish zaatar", "falafel", "mixed grill", "sayadieh"]:
+        found = ", ".join(f"{a} (from {s})" for a, s in allergens_of(graph, dish))
+        print(f"{dish}: {found}")
     print()
+    safe, unsure = what_can_i_eat(graph, "sesame")
     print("Allergic to sesame?")
-    print("  Safe to eat:    ", ", ".join(safe) or "nothing")
-    print("  Can't confirm:  ", ", ".join(unsure) or "nothing")
+    print("  Safe to eat:  ", ", ".join(safe))
+    print("  Can't confirm:", ", ".join(unsure))
+    print()
+    print("Details of the fattoush:", details(graph, "fattoush"))

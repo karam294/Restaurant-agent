@@ -1,5 +1,5 @@
-# Menu agent, first version (no AI yet): finds the dish and the allergen in the
-# message by matching names from the knowledge graph, then asks the graph.
+# Menu agent (no AI needed): finds the dish and the allergen in the message by
+# matching names from the knowledge graph, then asks the graph.
 from rapidfuzz import fuzz, process
 
 from agent_platform import kg
@@ -9,27 +9,45 @@ ALLERGEN_WORDS = {
     "sesame": "sesame", "tahini": "sesame",
     "gluten": "gluten", "wheat": "gluten",
     "milk": "milk", "dairy": "milk", "lactose": "milk",
-    "nut": "tree nuts", "nuts": "tree nuts", "pistachio": "tree nuts",
+    "nut": "tree nuts", "nuts": "tree nuts", "pistachio": "tree nuts", "walnuts": "tree nuts",
+    "fish": "fish", "seafood": "fish",
 }
+# Words that show the customer must AVOID the allergen (not looking for it)
+AVOID_WORDS = {"allergic", "allergy", "allergies", "without", "free", "intolerant", "avoid"}
+# Words that mean "show me the menu", and the menu categories
+MENU_WORDS = {"menu", "dishes"}
+CATEGORY_WORDS = {"mezze": "mezze", "starter": "mezze", "starters": "mezze", "appetizers": "mezze",
+                  "main": "main", "mains": "main", "dessert": "dessert", "desserts": "dessert",
+                  "sweets": "dessert", "bakery": "bakery"}
 
 
 def words_of(message):
-    for sign in "?!.,-":
+    for sign in "?!.,-'":
         message = message.replace(sign, " ")
     return message.lower().split()
+
+
+def money(price):
+    return f"${price:.2f}"
 
 
 class MenuAgent:
     def __init__(self):
         self.graph = kg.load_graph()
-        self.dishes = kg.all_dishes(self.graph)
+        self.names = kg.dish_names(self.graph)       # every name or alias -> the dish
 
     def find_dish(self, message):
-        for word in words_of(message):
-            # fuzzy match, so "humus" still finds "hummus"
-            match = process.extractOne(word, self.dishes, scorer=fuzz.ratio, score_cutoff=80)
+        text = " ".join(words_of(message))
+        names = list(self.names)
+        # 1. Whole names, also with two words ("mixed grill", "baba ghanoush")
+        match = process.extractOne(text, names, scorer=fuzz.partial_ratio, score_cutoff=90)
+        if match:
+            return self.names[match[0]]
+        # 2. One word with a small typo ("humus" still finds "hummus")
+        for word in text.split():
+            match = process.extractOne(word, names, scorer=fuzz.ratio, score_cutoff=80)
             if match:
-                return match[0]
+                return self.names[match[0]]
         return None
 
     def find_allergen(self, message):
@@ -38,7 +56,8 @@ class MenuAgent:
                 return ALLERGEN_WORDS[word]
         return None
 
-    def handle(self, message,state=None):
+    def handle(self, message, state=None):
+        words = set(words_of(message))
         dish = self.find_dish(message)
         allergen = self.find_allergen(message)
         data = {"dish found": dish, "allergen found": allergen}
@@ -47,7 +66,7 @@ class MenuAgent:
             status = kg.check_dish(self.graph, dish, allergen)
             data["graph says"] = status
             if status == "contains":
-                sources = [i for a, i in kg.allergens_of(self.graph, dish) if a == allergen]
+                sources = [s for a, s in kg.allergens_of(self.graph, dish) if a == allergen]
                 answer = f"Yes, the {dish} contains {allergen} (from {', '.join(sources)})."
             elif status == "free":
                 answer = f"The {dish} has no {allergen} in its verified ingredient list."
@@ -56,7 +75,7 @@ class MenuAgent:
                           "Please check with our staff before ordering.")
             return {"status": "ok", "answer": answer, "data": data}
 
-        if allergen:                                # "I'm allergic to sesame, what can I eat?"
+        if allergen and words & AVOID_WORDS:        # "I'm allergic to sesame, what can I eat?"
             safe, unsure = kg.what_can_i_eat(self.graph, allergen)
             data["safe"], data["can't confirm"] = safe, unsure
             answer = f"Without {allergen}: {', '.join(safe) or 'nothing I can confirm'}."
@@ -64,9 +83,30 @@ class MenuAgent:
                 answer += f" Please ask our staff about: {', '.join(unsure)}."
             return {"status": "ok", "answer": answer, "data": data}
 
-        if dish:                                    # "Tell me about the knafeh"
+        if allergen:                                # "Do you have fish dishes?"
+            found = kg.dishes_with(self.graph, allergen)
+            data["dishes with it"] = found
+            answer = (f"Dishes with {allergen}: {', '.join(found)}." if found
+                      else f"None of our dishes lists {allergen}.")
+            return {"status": "ok", "answer": answer, "data": data}
+
+        if dish:                                    # "What's in the fattoush?", "How much is the kibbeh?"
+            info = kg.details(self.graph, dish)
             found = kg.allergens_of(self.graph, dish)
-            listed = ", ".join(f"{a} (from {i})" for a, i in found) or "no recorded allergens"
-            return {"status": "ok", "answer": f"The {dish} contains: {listed}.", "data": data}
+            data.update(info)
+            allergens = ", ".join(f"{a} (from {s})" for a, s in found) or "none recorded"
+            answer = (f"The {dish} costs {money(info['price'])} and is made with "
+                      f"{', '.join(info['made with'])}. Allergens: {allergens}.")
+            if not kg.is_verified(self.graph, dish):
+                answer += " Its ingredient list is not verified yet, so please check with our staff."
+            return {"status": "ok", "answer": answer, "data": data}
+
+        category = next((CATEGORY_WORDS[w] for w in words if w in CATEGORY_WORDS), None)
+        if category or words & MENU_WORDS:          # "What's on the menu?", "Do you have desserts?"
+            menu = kg.menu_with_prices(self.graph)
+            items = [f"{name} ({money(price)})" for name, price, cat in menu if category in (None, cat)]
+            title = f"Our {category} dishes" if category else "Our menu"
+            data["category"] = category
+            return {"status": "ok", "answer": f"{title}: " + ", ".join(items) + ".", "data": data}
 
         return {"status": "no_answer", "answer": "", "data": data}
