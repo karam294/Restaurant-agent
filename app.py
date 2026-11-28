@@ -5,11 +5,10 @@ import pandas as pd
 import streamlit as st
 import yaml
 
-from agent_platform import handoff
+from agent_platform import client, handoff
 from agent_platform.orchestrator import Orchestrator
 
-ROOT = Path(__file__).parent
-config = yaml.safe_load((ROOT / "clients" / "olive_thyme" / "config.yaml").read_text(encoding="utf-8"))
+config = client.config()                    # the client chosen by the CLIENT setting
 
 st.set_page_config(page_title=config["name"] + " assistant", layout="wide")
 st.title(config["name"] + " assistant")

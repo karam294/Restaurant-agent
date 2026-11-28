@@ -5,7 +5,9 @@ import numpy as np
 import yaml
 from chromadb.utils import embedding_functions
 
-CLIENT_DIR = Path(__file__).parent.parent / "clients" / "olive_thyme"
+from agent_platform import client
+
+CLIENT_DIR = client.CLIENT_DIR
 
 
 class Router:

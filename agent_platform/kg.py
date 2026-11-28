@@ -2,7 +2,9 @@
 from pathlib import Path
 from rdflib import Graph, Literal
 
-MENU_FILE = Path(__file__).parent.parent / "clients" / "olive_thyme" / "menu.ttl"
+from agent_platform import client
+
+MENU_FILE = client.CLIENT_DIR / "menu.ttl"
 
 PREFIXES = """
 PREFIX : <http://olivethyme.example/menu#>
@@ -66,7 +68,9 @@ SELECT ?price ?part WHERE {
 
 def load_graph(menu_file=MENU_FILE):
     graph = Graph()
-    graph.parse(menu_file, format="turtle")      # read the facts we wrote
+    for shared in sorted(client.SHARED_DIR.glob("*.ttl")):
+        graph.parse(shared, format="turtle")     # public facts every client shares (allergens)
+    graph.parse(menu_file, format="turtle")      # this client's own facts (its dishes)
     new_facts = graph.query(RULE).graph          # run the rule
     graph += new_facts                           # add what the rule found
     return graph

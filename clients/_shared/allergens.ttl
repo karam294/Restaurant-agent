@@ -1,0 +1,58 @@
+@prefix : <http://olivethyme.example/menu#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# Public knowledge, shared by every client of the platform.
+# A client's menu.ttl only adds its own dishes and recipes on top of this.
+
+# ---------- Allergens (the 14 allergens restaurants must declare in the EU) ----------
+:Gluten      a :Allergen ; rdfs:label "gluten" .
+:Crustaceans a :Allergen ; rdfs:label "crustaceans" .
+:Eggs        a :Allergen ; rdfs:label "eggs" .
+:Fish        a :Allergen ; rdfs:label "fish" .
+:Peanuts     a :Allergen ; rdfs:label "peanuts" .
+:Soy         a :Allergen ; rdfs:label "soy" .
+:Milk        a :Allergen ; rdfs:label "milk" .
+:TreeNuts    a :Allergen ; rdfs:label "tree nuts" .
+:Celery      a :Allergen ; rdfs:label "celery" .
+:Mustard     a :Allergen ; rdfs:label "mustard" .
+:Sesame      a :Allergen ; rdfs:label "sesame" .
+:Sulphites   a :Allergen ; rdfs:label "sulphites" .
+:Lupin       a :Allergen ; rdfs:label "lupin" .
+:Molluscs    a :Allergen ; rdfs:label "molluscs" .
+
+# ---------- Basic ingredients (and the allergen each one carries) ----------
+:Tahini      a :Ingredient ; rdfs:label "tahini" ;        :hasAllergen :Sesame .
+:SesameSeeds a :Ingredient ; rdfs:label "sesame seeds" ;  :hasAllergen :Sesame .
+:WheatFlour  a :Ingredient ; rdfs:label "wheat flour" ;   :hasAllergen :Gluten .
+:Bulgur      a :Ingredient ; rdfs:label "bulgur" ;        :hasAllergen :Gluten .
+:Semolina    a :Ingredient ; rdfs:label "semolina" ;      :hasAllergen :Gluten .
+:Akkawi      a :Ingredient ; rdfs:label "akkawi cheese" ; :hasAllergen :Milk .
+:Yogurt      a :Ingredient ; rdfs:label "yogurt" ;        :hasAllergen :Milk .
+:Butter      a :Ingredient ; rdfs:label "butter" ;        :hasAllergen :Milk .
+:MilkDrink   a :Ingredient ; rdfs:label "milk" ;          :hasAllergen :Milk .
+:Pistachio   a :Ingredient ; rdfs:label "pistachio" ;     :hasAllergen :TreeNuts .
+:Walnuts     a :Ingredient ; rdfs:label "walnuts" ;       :hasAllergen :TreeNuts .
+:PineNuts    a :Ingredient ; rdfs:label "pine nuts" ;     :hasAllergen :TreeNuts .
+:WhiteFish   a :Ingredient ; rdfs:label "white fish" ;    :hasAllergen :Fish .
+
+:Chickpeas a :Ingredient ; rdfs:label "chickpeas" .
+:FavaBeans a :Ingredient ; rdfs:label "fava beans" .
+:Eggplant  a :Ingredient ; rdfs:label "eggplant" .
+:Parsley   a :Ingredient ; rdfs:label "parsley" .
+:Mint      a :Ingredient ; rdfs:label "mint" .
+:Tomato    a :Ingredient ; rdfs:label "tomato" .
+:Cucumber  a :Ingredient ; rdfs:label "cucumber" .
+:Lettuce   a :Ingredient ; rdfs:label "lettuce" .
+:Radish    a :Ingredient ; rdfs:label "radish" .
+:Onion     a :Ingredient ; rdfs:label "onion" .
+:Garlic    a :Ingredient ; rdfs:label "garlic" .
+:Lemon     a :Ingredient ; rdfs:label "lemon" .
+:OliveOil  a :Ingredient ; rdfs:label "olive oil" .
+:Sumac     a :Ingredient ; rdfs:label "sumac" .
+:Thyme     a :Ingredient ; rdfs:label "thyme" .
+:Rice      a :Ingredient ; rdfs:label "rice" .
+:Lamb      a :Ingredient ; rdfs:label "lamb" .
+:Chicken   a :Ingredient ; rdfs:label "chicken" .
+:Pickles   a :Ingredient ; rdfs:label "pickles" .
+:Sugar     a :Ingredient ; rdfs:label "sugar syrup" .
+:Cornstarch a :Ingredient ; rdfs:label "cornstarch" .

@@ -4,7 +4,9 @@ import sqlite3
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-DATA_DIR = Path(__file__).parent.parent / "data"
+from agent_platform import client
+
+DATA_DIR = client.DATA_DIR             # each client has its own data folder
 DB_FILE = DATA_DIR / "bookings.db"
 
 TABLES = [(1, 2), (2, 2), (3, 4), (4, 4), (5, 6), (6, 10)]   # (table number, seats)

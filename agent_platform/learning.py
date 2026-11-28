@@ -6,9 +6,10 @@ from pathlib import Path
 import numpy as np
 import yaml
 from chromadb.utils import embedding_functions
+from agent_platform import client
 
 ROOT = Path(__file__).parent.parent
-LEARNED_FILE = ROOT / "clients" / "olive_thyme" / "learned.yaml"
+LEARNED_FILE = client.CLIENT_DIR / "learned.yaml"
 CASES_FILE = ROOT / "eval" / "cases.yaml"
 MIN_SIMILARITY = 0.75      # how close a new question must be to one staff already answered
 

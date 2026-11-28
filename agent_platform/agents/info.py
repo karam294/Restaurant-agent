@@ -5,7 +5,9 @@ from pathlib import Path
 import chromadb
 from chromadb.utils import embedding_functions
 
-POLICIES_DIR = Path(__file__).parent.parent.parent / "clients" / "olive_thyme" / "policies"
+from agent_platform import client
+
+POLICIES_DIR = client.CLIENT_DIR / "policies"
 MIN_SIMILARITY = 0.40   # first guess: below this, the closest section is not close enough
 
 
