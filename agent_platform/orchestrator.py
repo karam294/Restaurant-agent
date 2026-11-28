@@ -1,6 +1,9 @@
 # The orchestrator: decides who handles each message, remembers ongoing tasks,
-# hands the customer over to staff, and reuses answers staff chose to remember.
-from agent_platform import handoff, learning
+# hands the customer over to staff, reuses answers staff chose to remember,
+# and runs the safety checks and the log around every message.
+import time
+
+from agent_platform import handoff, learning, logger, safety
 from agent_platform.agents.booking import BookingAgent
 from agent_platform.agents.info import InfoAgent
 from agent_platform.agents.menu import MenuAgent
@@ -41,6 +44,25 @@ class Orchestrator:
         return HANDED_OVER, trace
 
     def handle(self, message, state):
+        """Guard on the way in, route, final check on the way out, then log."""
+        start = time.perf_counter()
+        blocked = safety.input_guard(message)
+        if blocked:
+            answer = safety.GUARD_REPLY
+            trace = {"router": safety.NO_ROUTER, "handled_by": "input guard", "reason": blocked}
+            checks = [f"input guard: BLOCKED ({blocked})"]
+        else:
+            answer, trace = self.route(message, state)
+            data = trace.get("agent", {}).get("data", {})
+            answer, checks = safety.final_check(self.agents["menu"].graph, trace["handled_by"],
+                                                answer, data)
+            checks.insert(0, "input guard: passed")
+        trace["checks"] = checks
+        latency_ms = round((time.perf_counter() - start) * 1000)
+        logger.log(state.get("session_id", "terminal"), message, answer, trace, latency_ms)
+        return answer, trace
+
+    def route(self, message, state):
         decision = self.router.decide(message)
         trace = {"router": decision}            # everything that happened, for the inside view
 
@@ -91,4 +113,4 @@ class Orchestrator:
         if result["status"] != "ok":
             state["open_question"] = message
             return DONT_KNOW, trace
-        return result["answer"], trace
+        return result["answer"], trace  
