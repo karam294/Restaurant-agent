@@ -34,6 +34,7 @@ class Orchestrator:
         self.router = Router()
         self.agents = {"menu": MenuAgent(), "info": InfoAgent(), "booking": BookingAgent()}
         self.memory = learning.Memory()
+        self.max_transfers = self.router.thresholds["max_transfers"]   # 3, from config.yaml
         handoff.init()
 
     def to_staff(self, question, state, trace, reason):
@@ -71,12 +72,23 @@ class Orchestrator:
         if open_question and says_yes(message):
             return self.to_staff(open_question, state, trace, "customer accepted our offer")
 
-        # 1. An agent in the middle of a task (like a booking) gets the message first,
+        # 1. We asked "is it about A or B?" and this message is the answer.
+        #    We then handle the ORIGINAL question, so the customer doesn't have to repeat it.
+        clarify = state.pop("clarify", None)
+        clear_new_question = decision["action"] == "route" and decision["score"] >= NEW_TOPIC
+        if clarify and not clear_new_question:
+            chosen = self.pick_option(message, clarify["options"])
+            if chosen == "staff":
+                return self.to_staff(clarify["message"], state, trace, "customer chose staff")
+            others = [i for i in self.ranked(decision) if i != chosen]
+            return self.try_agents(clarify["message"], state, trace, [chosen] + others,
+                                   f"customer chose {chosen}")
+
+        # 2. An agent in the middle of a task (like a booking) gets the message first,
         #    unless the router is very sure the customer changed the subject.
         active = state.get("active_agent")
         if active:
-            new_topic = (decision["action"] == "route" and decision["intent"] != active
-                         and decision["score"] >= NEW_TOPIC)
+            new_topic = clear_new_question and decision["intent"] != active
             if not new_topic:
                 result = self.agents[active].handle(message, state)
                 trace.update(handled_by=active, reason="ongoing task", agent=result)
@@ -84,7 +96,7 @@ class Orchestrator:
                     return result["answer"], trace
                 state.pop("active_agent", None)   # the agent says it's not for it: use the router
 
-        # 2. Staff memory: has staff already answered a question like this?
+        # 3. Staff memory: has staff already answered a question like this?
         #    Never for allergen questions: those always come from the knowledge graph.
         if not self.agents["menu"].find_allergen(message):
             learned = self.memory.lookup(message)
@@ -93,7 +105,7 @@ class Orchestrator:
                              agent={"data": learned})
                 return f"{learned['answer']} (Answer from our staff, {learned['date']})", trace
 
-        # 3. Otherwise, the router decides
+        # 4. Otherwise, the router decides
         if decision["action"] == "dont_know":
             trace.update(handled_by="orchestrator", reason="router found no match")
             state["open_question"] = message
@@ -101,6 +113,7 @@ class Orchestrator:
 
         if decision["action"] == "ask":
             trace.update(handled_by="orchestrator", reason="router not sure: asked a question")
+            state["clarify"] = {"message": message, "options": [decision["intent"], decision["second"]]}
             question = (f"Just to be sure: is your question about {LABELS[decision['intent']]}, "
                         f"or about {LABELS[decision['second']]}?")
             return question, trace
@@ -108,9 +121,38 @@ class Orchestrator:
         if decision["intent"] == "staff":
             return self.to_staff(message, state, trace, "customer asked for a person")
 
-        result = self.agents[decision["intent"]].handle(message, state)
-        trace.update(handled_by=decision["intent"], reason="router", agent=result)
-        if result["status"] != "ok":
-            state["open_question"] = message
-            return DONT_KNOW, trace
-        return result["answer"], trace  
+        return self.try_agents(message, state, trace, self.ranked(decision), "router")
+
+    def ranked(self, decision):
+        """All intents, best router score first."""
+        return sorted(decision["all"], key=decision["all"].get, reverse=True)
+
+    def pick_option(self, reply, options):
+        """Which of the two options did the customer mean?"""
+        words = set(reply.lower().replace(",", " ").replace(".", " ").split())
+        if words & {"first", "1", "former"}:
+            return options[0]
+        if words & {"second", "2", "latter"}:
+            return options[1]
+        scores = self.router.scores(reply)      # "the menu" is closest to the menu examples
+        return max(options, key=lambda intent: scores[intent])
+
+    def try_agents(self, message, state, trace, ranked, first_reason):
+        """Ask the best agent first. If it can't answer, pass the message to the next one.
+        After MAX_TRANSFERS passes without an answer, the last pass goes to staff."""
+        tried = []
+        for intent in ranked:
+            if intent == "staff":
+                continue
+            result = self.agents[intent].handle(message, state)
+            tried.append(f"{intent}: {result['status']}")
+            trace["tried"] = tried
+            if result["status"] == "ok":
+                reason = first_reason if len(tried) == 1 else f"transferred {len(tried) - 1} time(s)"
+                trace.update(handled_by=intent, reason=reason, agent=result)
+                return result["answer"], trace
+            if len(tried) >= self.max_transfers:
+                return self.to_staff(message, state, trace, f"{len(tried)} transfers without an answer")
+        trace.update(handled_by="orchestrator", reason="no agent could answer")
+        state["open_question"] = message
+        return DONT_KNOW, trace

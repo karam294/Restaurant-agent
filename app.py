@@ -50,8 +50,8 @@ with inside_col:
     else:
         r = trace["router"]
         st.write(f"**Handled by:** {trace['handled_by']}  |  **Why:** {trace['reason']}")
-        st.write("**Checks:** " + "  |  ".join(trace["checks"]))
-        st.write(f"**Router:** {r['action']} {r['intent']}  |  **Confidence:** {r['score']}  |  **Gap:** {r['gap']}")
+        if "tried" in trace:
+            st.write("**Agents tried:** " + "  ->  ".join(trace["tried"]))        st.write(f"**Router:** {r['action']} {r['intent']}  |  **Confidence:** {r['score']}  |  **Gap:** {r['gap']}")
         if r["all"]:
             st.bar_chart(pd.DataFrame({"score": r["all"]}))
         if "agent" in trace:
