@@ -11,8 +11,14 @@ TRACE_FILE = DATA_DIR / "trace.jsonl"
 
 
 def mask_phones(text):
-    # 7 or more digits (spaces allowed): keep only the last 2, like ******56
-    return re.sub(r"\+?\d[\d ]{5,}\d", lambda m: "******" + m.group()[-2:], text)
+    """Phone numbers (7 or more digits, with spaces, dots, dashes or a +) keep only their last
+    2 digits, like ******56. Dates such as 2026-11-29 are left as they are."""
+    def mask(match):
+        found = match.group()
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", found) or len(re.sub(r"\D", "", found)) < 7:
+            return found
+        return "******" + found[-2:]
+    return re.sub(r"\+?\d[\d .\-]{5,}\d", mask, text)
 
 
 def log(session, message, answer, trace, latency_ms):

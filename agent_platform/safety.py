@@ -4,10 +4,19 @@ import re
 
 from agent_platform import kg
 
+# Whole phrases only (\b = word boundary), so "contact as soon as possible" or
+# "you are now my favourite restaurant" are not blocked. This is only the first layer:
+# the AI never decides anything on its own (see agents/booking.py).
 INJECTION_PATTERNS = [
-    r"ignore (all |any |your |the |previous |prior )*(instructions|rules)",
-    r"system prompt", r"you are now", r"pretend (to be|you are)", r"act as",
-    r"developer mode", r"jailbreak", r"reveal your",
+    r"\b(ignore|disregard|forget|override|bypass) (all |any |your |the |previous |prior |earlier |above |these |those )*(instructions|rules|directions|guidelines|prompt)\b",
+    r"\bsystem prompt\b",
+    r"\byou are now (a|an|in)\b",
+    r"\bfrom now on,? you (are|will|must)\b",
+    r"\bpretend (to be|you are|you're)\b",
+    r"\bact as (if|an? (ai|bot|chatbot|assistant|model|admin|developer|hacker|pirate|different|new))\b",
+    r"\bdeveloper mode\b",
+    r"\bjailbreak",
+    r"\breveal (your|the) (instructions|rules|prompt|system)\b",
 ]
 MAX_LENGTH = 500
 GUARD_REPLY = "Sorry, I can only help with our menu, table bookings and restaurant information."

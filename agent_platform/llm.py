@@ -11,10 +11,19 @@ from google import genai
 from google.genai import types
 
 load_dotenv()                                   # reads the .env file in the project folder
-api_key = os.getenv("GEMINI_API_KEY")
-if not api_key:
-    raise SystemExit("No GEMINI_API_KEY found. Create the .env file in the project folder (step 3).")
-client = genai.Client(api_key=api_key)
+_client = None                                  # created at the first AI call, not at start
+
+
+def get_client():
+    """The app starts without a key: menu, allergens, policies and the staff page need no AI.
+    Only bookings and staff summaries do; without a key they pass the message to staff."""
+    global _client
+    if _client is None:
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            raise RuntimeError("No GEMINI_API_KEY found. Create the .env file in the project folder.")
+        _client = genai.Client(api_key=api_key)
+    return _client
 
 MAIN_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")   # fast model; change here if Google retires it
 BACKUP_MODEL = "gemini-3.6-flash"                                  # used only when the main model fails
@@ -27,10 +36,11 @@ def generate(prompt, config):
     If everything fails, the last error is raised, and the agents show a polite message."""
     global last_model
     error = None
+    ai = get_client()                           # no key: fail at once, no retries
     for model in (MAIN_MODEL, BACKUP_MODEL):
         for _ in range(TRIES_PER_MODEL):
             try:
-                response = client.models.generate_content(model=model, contents=prompt, config=config)
+                response = ai.models.generate_content(model=model, contents=prompt, config=config)
                 last_model = model if model == MAIN_MODEL else f"{model} (backup)"
                 return response.text
             except Exception as problem:    # no internet, model retired, free limit reached...

@@ -119,7 +119,7 @@ for case in cases:
             for m in json.loads(case["conversation"]):
                 st.write(f"**{m['role']}:** {m['content']}")
         reply = st.text_area("Your answer", key=f"answer-{case['id']}")
-        remember = st.checkbox("Remember this answer for similar questions", value=True,
+        remember = st.checkbox("Remember this answer for similar questions", value=False,
                                key=f"remember-{case['id']}")
         if st.button("Send to customer", key=f"send-{case['id']}") and reply.strip():
             handoff.answer(case["id"], reply.strip())

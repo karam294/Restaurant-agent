@@ -5,24 +5,22 @@ import json
 import shutil
 from datetime import datetime
 
-from agent_platform import client, learning
+from agent_platform import client
 
 VERSIONS_DIR = client.CLIENT_DIR / "versions"
 LIVE_FILE = VERSIONS_DIR / "live.txt"
-CLIENT_FILES = ["menu.ttl", "menu.csv", "ingredients.csv", "examples.yaml", "learned.yaml"]
-CASES_KEY = "eval/cases.yaml"      # the learned answers' test cases go with the learned answers
+CLIENT_FILES = ["menu.ttl", "menu.csv", "ingredients.csv", "examples.yaml", "learned.yaml",
+                "learned_tests.yaml"]   # learned answers and their test cases stay together
 
 
 def path_of(key):
-    return learning.CASES_FILE if key == CASES_KEY else client.CLIENT_DIR / key
+    return client.CLIENT_DIR / key
 
 
 def current_files():
     """The files a version holds, as keys like 'menu.ttl' or 'policies/policies.md'."""
     keys = [name for name in CLIENT_FILES if (client.CLIENT_DIR / name).exists()]
     keys += [f"policies/{p.name}" for p in sorted((client.CLIENT_DIR / "policies").glob("*.md"))]
-    if learning.CASES_FILE.exists():
-        keys.append(CASES_KEY)
     return keys
 
 

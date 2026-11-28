@@ -75,7 +75,7 @@ class Orchestrator:
 
     def to_staff(self, question, state, trace, reason):
         router = trace["router"]
-        clear = router["action"] == "route" and router["intent"] in self.agents
+        clear = router["action"] == "route" and (router["intent"] in self.agents or router["intent"] == "staff")
         topic = router["intent"] if clear else "general"      # lets staff sort the queue by topic
         number, summary = handoff.create(state.get("session_id", "terminal"), question,
                                          state.get("history", []), topic)
@@ -97,6 +97,7 @@ class Orchestrator:
             answer, trace = self.while_stopped(message, state)
             checks = ["input guard: passed", "agent stopped: chat goes to staff"]
         else:
+            state.pop("stopped_case", None)             # running again: a next stop opens a new case
             answer, trace = self.route(message, state)
             data = trace.get("agent", {}).get("data", {})
             answer, checks = safety.final_check(self.agents["menu"].graph, trace["handled_by"],
@@ -151,7 +152,7 @@ class Orchestrator:
                 return self.to_staff(clarify["message"], state, trace, "customer chose staff")
             others = [i for i in self.ranked(decision) if i != chosen]
             return self.try_agents(clarify["message"], state, trace, [chosen] + others,
-                                   f"customer chose {chosen}")
+                                   f"customer chose {chosen}", use_memory=True)
 
         # 2. An agent in the middle of a task (like a booking) gets the message first,
         #    unless the router is very sure the customer changed the subject.
@@ -171,19 +172,19 @@ class Orchestrator:
             trace.update(handled_by="small talk", reason="greeting, thanks or goodbye")
             return reply, trace
 
-        # 3. Staff memory: has staff already answered a question like this?
-        #    Never for allergen questions or questions about the last dish:
-        #    those always come from the knowledge graph.
-        #    Never when the router is sure the customer wants a person: a person must answer.
+        # 3. Staff memory is only used when the agents have no answer (the router is unsure, or
+        #    every agent was tried), so a saved staff answer never replaces the menu or policies.
+        #    Never for allergen questions or questions about the last dish (the graph answers),
+        #    and never when the router is sure the customer wants a person.
         wants_person = decision["action"] == "route" and decision["intent"] == "staff"
-        if not menu.find_allergen(message) and not about_last_dish and not wants_person:
-            learned = self.memory.lookup(message)
-            if learned:
-                trace.update(handled_by="staff memory", reason="staff answered this before",
-                             agent={"data": learned})
-                return f"{learned['answer']} (Answer from our staff, {learned.get('date', 'earlier')})", trace
+        memory_ok = not (menu.find_allergen(message) or about_last_dish or wants_person)
 
         # 4. Otherwise, the router decides
+        if decision["action"] in ("dont_know", "ask") and memory_ok:
+            reply = self.remembered(message, trace)
+            if reply:
+                return reply, trace
+
         if decision["action"] == "dont_know":
             trace.update(handled_by="orchestrator", reason="router found no match")
             state["open_question"] = message
@@ -200,7 +201,15 @@ class Orchestrator:
             return self.to_staff(message, state, trace, "customer asked for a person")
 
         order = [decision["intent"]] + [i for i in self.ranked(decision) if i != decision["intent"]]
-        return self.try_agents(message, state, trace, order, decision.get("overruled", "router"))
+        return self.try_agents(message, state, trace, order, decision.get("overruled", "router"), memory_ok)
+
+    def remembered(self, message, trace):
+        """A staff answer to a similar question, if there is one (the learning loop)."""
+        learned = self.memory.lookup(message)
+        if not learned:
+            return None
+        trace.update(handled_by="staff memory", reason="staff answered this before", agent={"data": learned})
+        return f"{learned['answer']} (Answer from our staff, {learned.get('date', 'earlier')})"
 
     def ranked(self, decision):
         """All intents, best router score first."""
@@ -224,9 +233,9 @@ class Orchestrator:
         scores = self.router.scores(reply)              # otherwise: closest examples
         return max(options, key=lambda intent: scores[intent])
 
-    def try_agents(self, message, state, trace, ranked, first_reason):
+    def try_agents(self, message, state, trace, ranked, first_reason, use_memory=False):
         """Ask the best agent first. If it can't answer, pass the message to the next one.
-        After MAX_TRANSFERS passes without an answer, the last pass goes to staff."""
+        If none can, a saved staff answer may help; after MAX_TRANSFERS passes, staff take over."""
         tried = []
         for intent in ranked:
             if intent == "staff" or intent not in self.agents:
@@ -239,7 +248,13 @@ class Orchestrator:
                 trace.update(handled_by=intent, reason=reason, agent=result)
                 return result["answer"], trace
             if len(tried) >= self.max_transfers:
-                return self.to_staff(message, state, trace, f"{len(tried)} transfers without an answer")
+                break
+        if use_memory:
+            reply = self.remembered(message, trace)
+            if reply:
+                return reply, trace
+        if len(tried) >= self.max_transfers:
+            return self.to_staff(message, state, trace, f"{len(tried)} transfers without an answer")
         trace.update(handled_by="orchestrator", reason="no agent could answer")
         state["open_question"] = message
         return DONT_KNOW, trace

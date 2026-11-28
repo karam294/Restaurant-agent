@@ -7,10 +7,11 @@ import numpy as np
 import yaml
 from chromadb.utils import embedding_functions
 from agent_platform import client
+from agent_platform.logger import mask_phones
 
 ROOT = Path(__file__).parent.parent
 LEARNED_FILE = client.CLIENT_DIR / "learned.yaml"
-CASES_FILE = ROOT / "eval" / "cases.yaml"
+CASES_FILE = client.CLIENT_DIR / "learned_tests.yaml"   # per client, so clients never mix
 MIN_SIMILARITY = 0.75      # how close a new question must be to one staff already answered
 
 
@@ -26,15 +27,18 @@ def write_list(path, items, header):
 
 
 def save(question, answer):
-    """Called from the staff page when staff tick 'remember this answer'."""
+    """Called from the staff page when staff tick 'remember this answer'.
+    Phone numbers are masked first, so one customer's number is never given to another."""
+    question, answer = mask_phones(question), mask_phones(answer)
     learned = read_list(LEARNED_FILE)
     learned.append({"question": question, "answer": answer, "date": date.today().isoformat()})
     write_list(LEARNED_FILE, learned, "# Answers staff chose to remember (the learning loop).\n")
 
     cases = read_list(CASES_FILE)         # every learned answer also becomes a test case
-    cases.append({"id": f"learned-{len(learned)}", "message": question,
+    numbers = [int(c["id"].split("-")[-1]) for c in cases if str(c.get("id", "")).split("-")[-1].isdigit()]
+    cases.append({"id": f"learned-{max(numbers, default=0) + 1}", "message": question,
                   "expected": answer, "source": "learning loop"})
-    write_list(CASES_FILE, cases, "# Test cases. The learning loop adds one for every remembered answer.\n")
+    write_list(CASES_FILE, cases, "# Test cases added by the learning loop, one per remembered answer.\n")
 
 
 class Memory:

@@ -17,8 +17,9 @@ SHAPE = {
         "people": {"type": "integer", "description": "number of people, or 0 if not given"},
         "name": {"type": "string", "description": "the customer's name, or empty if not given"},
         "phone": {"type": "string", "description": "phone number, or empty if not given"},
+        "booking_number": {"type": "integer", "description": "the booking number, or 0 if not given"},
     },
-    "required": ["action", "date", "time", "people", "name", "phone"],
+    "required": ["action", "date", "time", "people", "name", "phone", "booking_number"],
 }
 
 INSTRUCTIONS = """You read messages sent to a restaurant about table bookings.
@@ -34,7 +35,8 @@ action is one of:
 - "other": the message is not about bookings"""
 
 LABELS = {"date": "the date", "time": "the time", "people": "the number of people",
-          "name": "a name for the booking", "phone": "a phone number"}
+          "name": "a name for the booking", "phone": "a phone number",
+          "number": "your booking number"}
 
 
 def valid_date(text):
@@ -42,6 +44,17 @@ def valid_date(text):
         return date.fromisoformat(text).isoformat()
     except ValueError:
         return ""
+
+
+def valid_phone(text):
+    """7 to 15 digits, spaces, dots, dashes and a leading + allowed; anything else is ignored."""
+    digits = re.sub(r"[\s.\-]", "", text)
+    return digits if re.fullmatch(r"\+?\d{7,15}", digits) else ""
+
+
+def valid_name(text):
+    text = " ".join(text.split())
+    return text if 1 < len(text) <= 40 and not re.search(r"\d", text) else ""
 
 
 def valid_time(text):
@@ -96,7 +109,7 @@ class BookingAgent:
         data["booking so far"] = dict(draft)
 
         if goal == "cancel":
-            return self.cancel(state, draft, data)
+            return self.cancel(state, draft, data, action)
         if action == "yes" and draft.get("waiting_for_yes"):
             return self.save(state, draft, data)
         if action == "no":
@@ -108,7 +121,8 @@ class BookingAgent:
     def update_draft(self, draft, found):
         cleaned = {"date": valid_date(found["date"]), "time": valid_time(found["time"]),
                    "people": found["people"] if found["people"] > 0 else None,
-                   "name": found["name"].strip(), "phone": found["phone"].strip()}
+                   "name": valid_name(found["name"]), "phone": valid_phone(found["phone"]),
+                   "number": found.get("booking_number") if (found.get("booking_number") or 0) > 0 else None}
         for field, value in cleaned.items():
             if value and draft.get(field) != value:
                 draft[field] = value
@@ -153,16 +167,26 @@ class BookingAgent:
                   f"We hold your table for 15 minutes after {draft['time']}.")
         return self.finish(state, answer, data)
 
-    def cancel(self, state, draft, data):
-        missing = [f for f in ("phone", "date") if not draft.get(f)]
+    def cancel(self, state, draft, data, action):
+        """Cancel ONE booking: it needs the booking number and the phone it was made with,
+        and the customer must say yes after seeing it. The AI never cancels on its own."""
+        missing = [f for f in ("number", "phone") if not draft.get(f)]
         if missing:
             return self.reply(state, f"To find your booking, I need {join(missing)}.", data)
-        count = db.cancel(draft["phone"], draft["date"])
-        data["cancelled"] = count
-        if count:
-            return self.finish(state, f"Your booking on {nice_date(draft['date'])} is cancelled.", data)
-        return self.finish(state, "I couldn't find a booking with that phone number on that day. "
-                                  "Would you like to talk to our staff?", data)
+        booking = db.find_booking(draft["number"], draft["phone"])
+        if booking is None:
+            return self.finish(state, f"I couldn't find booking {draft['number']} with that phone number. "
+                                      "Would you like to talk to our staff?", data)
+        if action == "no":
+            return self.finish(state, "OK, your booking stays as it is.", data)
+        if action == "yes" and draft.get("waiting_for_yes"):
+            db.cancel_booking(draft["number"], draft["phone"])
+            data["cancelled"] = draft["number"]
+            return self.finish(state, f"Booking {draft['number']} is cancelled.", data)
+        draft["waiting_for_yes"] = True
+        when = f"{nice_date(booking['date'])} at {booking['time']} for {people_text(booking['people'])}"
+        return self.reply(state, f"I found booking {draft['number']}: a table on {when}, under the name "
+                                 f"{booking['name']}. Shall I cancel it?", data)
 
     def reply(self, state, answer, data):
         state["active_agent"] = "booking"                  # the conversation continues with me

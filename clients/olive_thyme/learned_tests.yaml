@@ -1,4 +1,4 @@
-# Test cases. The learning loop adds one for every remembered answer.
+# Test cases added by the learning loop, one per remembered answer.
 - id: learned-1
   message: Can I bring my own birthday cake?
   expected: Yes, you can bring your own cake, no extra charge.
@@ -6,8 +6,4 @@
 - id: learned-2
   message: do you have a playground for kids
   expected: Yes, we have a small play area for kids.
-  source: learning loop
-- id: learned-3
-  message: 'what about the first one '
-  expected: baba ghanouj what about it
   source: learning loop

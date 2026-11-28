@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from agent_platform import client, handoff
+from agent_platform import client, handoff, learning
 from agent_platform.booking_db import DB_FILE, connect, init_db
 from agent_platform.handoff import HANDOFF_DB
 from agent_platform.orchestrator import Orchestrator
@@ -18,10 +18,9 @@ TEST_PHONE = "70000000"
 
 
 def load_cases():
-    """The hand-written test set, plus the cases the learning loop added."""
+    """The hand-written test set, plus the cases the learning loop added for this client."""
     cases = []
-    for name in ("test_set.yaml", "cases.yaml"):
-        path = EVAL_DIR / name
+    for path in (EVAL_DIR / "test_set.yaml", learning.CASES_FILE):
         if path.exists():
             cases += yaml.safe_load(path.read_text(encoding="utf-8")) or []
     for case in cases:

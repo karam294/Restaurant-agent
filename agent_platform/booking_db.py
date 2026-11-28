@@ -85,13 +85,20 @@ def book(name, phone, day, time, people, db=DB_FILE):
         return cursor.lastrowid
 
 
-def cancel(phone, day, db=DB_FILE):
-    """Cancel the bookings made with this phone number on this day. Returns how many."""
+def find_booking(number, phone, db=DB_FILE):
+    """The active booking with this number, only if it was made with this phone number."""
+    with connect(db) as con:
+        row = con.execute("""SELECT id, name, date, time, people FROM bookings
+                             WHERE id = ? AND phone = ? AND status = 'booked'""", (number, phone)).fetchone()
+        return dict(row) if row else None
+
+
+def cancel_booking(number, phone, db=DB_FILE):
+    """Cancel one booking; the phone number must match. Returns True if it was cancelled."""
     with connect(db) as con:
         cursor = con.execute("""UPDATE bookings SET status = 'cancelled'
-                                WHERE phone = ? AND date = ? AND status = 'booked'""",
-                             (phone, day))
-        return cursor.rowcount
+                                WHERE id = ? AND phone = ? AND status = 'booked'""", (number, phone))
+        return cursor.rowcount == 1
 
 
 def bookings_on(day, db=DB_FILE):
@@ -120,7 +127,8 @@ if __name__ == "__main__":
     for row in bookings_on(tomorrow, practice):
         print("   ", row)
     print()
-    print("Karam cancels ->", cancel("70111111", tomorrow, practice), "booking cancelled")
+    print("Cancel booking 1 with the wrong phone ->", cancel_booking(1, "71999999", practice))
+    print("Cancel booking 1 with its phone       ->", cancel_booking(1, "70111111", practice))
     print("Lina,  4 people at 20:00 -> booking", book("Lina", "03444444", tomorrow, "20:00", 4, practice))
     for row in bookings_on(tomorrow, practice):
         print("   ", row)

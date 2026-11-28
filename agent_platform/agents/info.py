@@ -32,35 +32,45 @@ class InfoAgent:
     def __init__(self, policies_dir=POLICIES_DIR):
         self.policies_dir = policies_dir
         self.store = chromadb.Client()  # kept in memory, rebuilt each time the app starts
+        self.collection, self.signature, self.builds = None, None, 0
         self.build()
 
     def build(self):
-        """Index every policy section (again, after a policy file changed)."""
-        self.signature = files_signature(self.policies_dir)
+        """Index every policy section into a NEW collection, and switch to it only when it is ready.
+        An empty or broken policy file keeps the last good index. Returns True if it switched."""
+        signature = files_signature(self.policies_dir)
         try:
-            self.store.delete_collection("policies")     # start clean: no old sections left
+            sections = read_sections(self.policies_dir)
+            if not sections:
+                return False                             # empty or half-saved file: keep the last index
+            self.builds += 1
+            name = f"policies-{id(self)}-{self.builds}"
+            collection = self.store.get_or_create_collection(
+                name,
+                embedding_function=embedding_functions.DefaultEmbeddingFunction(),
+                metadata={"hnsw:space": "cosine"},
+            )
+            collection.add(
+                ids=[f"section-{i}" for i in range(len(sections))],
+                documents=[s["title"] + ". " + s["text"] for s in sections],   # what gets turned into numbers
+                metadatas=sections,                                             # what we show back
+            )
         except Exception:
-            pass                                         # nothing to delete the first time
-        self.collection = self.store.get_or_create_collection(
-            "policies",
-            embedding_function=embedding_functions.DefaultEmbeddingFunction(),
-            metadata={"hnsw:space": "cosine"},
-        )
-        sections = read_sections(self.policies_dir)
-        self.collection.add(
-            ids=[f"section-{i}" for i in range(len(sections))],
-            documents=[s["title"] + ". " + s["text"] for s in sections],   # what gets turned into numbers
-            metadatas=sections,                                             # what we show back
-        )
+            return False                                 # keep the last good index, try again next message
+        old, self.collection, self.signature = self.collection, collection, signature
+        if old is not None:
+            self.store.delete_collection(old.name)       # the old index is no longer needed
+        return True
 
     def refresh(self):
         """Build the index again if a policy file changed. Returns True if it did."""
         if files_signature(self.policies_dir) == self.signature:
             return False
-        self.build()
-        return True
+        return self.build()
 
-    def handle(self, message,state=None):
+    def handle(self, message, state=None):
+        if self.collection is None:                      # no policy text could be read at all
+            return {"status": "no_answer", "answer": "", "data": {"problem": "no policies indexed"}}
         result = self.collection.query(query_texts=[message], n_results=1)
         section = result["metadatas"][0][0]
         similarity = 1 - result["distances"][0][0]      # Chroma gives a distance; 1 - distance = similarity
