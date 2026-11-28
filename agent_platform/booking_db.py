@@ -16,7 +16,7 @@ MAX_PEOPLE = 10                      # bigger groups: talk to staff (see policie
 
 
 def connect(db):
-    db.parent.mkdir(exist_ok=True)
+    db.parent.mkdir(parents=True, exist_ok=True)   # also creates data/ on a fresh copy
     con = sqlite3.connect(db)
     con.row_factory = sqlite3.Row    # rows behave like dictionaries: row["name"]
     return con

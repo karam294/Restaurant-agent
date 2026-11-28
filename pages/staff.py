@@ -1,24 +1,45 @@
-# Staff page: customers waiting for a person, with the AI's summary of each chat.
+# Staff page: the Stop switch, and customers waiting for a person, sorted by topic.
 import json
 
 import streamlit as st
 
-from agent_platform import handoff, learning
+from agent_platform import client, control, handoff, learning
 
 st.set_page_config(page_title="Staff panel", layout="wide")
-st.title("Staff panel")
+st.title(f"Staff panel: {client.config()['name']}")
 handoff.init()
 
-if st.button("Refresh"):
+# ---------- The Stop switch (slide 7) ----------
+if control.is_stopped():
+    st.error(f"The agent is STOPPED (since {control.status()['changed']}). Every customer chat comes to staff.")
+    if st.button("Start the agent again"):
+        control.set_stopped(False)
+        st.rerun()
+else:
+    st.success("The agent is running.")
+    if st.button("Stop the agent: send every chat to staff"):
+        control.set_stopped(True)
+        st.rerun()
+
+st.divider()
+
+# ---------- The queue, by topic (slide 9) ----------
+cases = handoff.waiting()
+topics = sorted({case["topic"] for case in cases})
+col_title, col_filter, col_refresh = st.columns([3, 2, 1])
+col_title.subheader(f"Waiting customers: {len(cases)}")
+chosen = col_filter.selectbox("Topic", ["all"] + topics)
+if col_refresh.button("Refresh"):
     st.rerun()
 
-cases = handoff.waiting()
 if not cases:
     st.info("No customers waiting.")
 
 for case in cases:
+    if chosen != "all" and case["topic"] != chosen:
+        continue
     with st.container(border=True):
-        st.subheader(f"Case {case['id']}  |  {case['created']}")
+        st.subheader(f"Case {case['id']}  |  topic: {case['topic']}  |  {case['created']}")
         st.write(f"**Customer's question:** {case['question']}")
         st.write("**Summary:**")
         st.write(case["summary"])

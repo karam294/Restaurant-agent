@@ -30,6 +30,6 @@ def log(session, message, answer, trace, latency_ms):
         "latency_ms": latency_ms,
     }
     line = mask_phones(json.dumps(record, ensure_ascii=False, default=str))
-    DATA_DIR.mkdir(exist_ok=True)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     with open(TRACE_FILE, "a", encoding="utf-8") as file:
         file.write(line + "\n") 

@@ -3,7 +3,7 @@
 # and runs the safety checks and the log around every message.
 import time
 
-from agent_platform import client, handoff, learning, logger, safety
+from agent_platform import client, control, handoff, learning, logger, safety
 from agent_platform.agents.booking import BookingAgent
 from agent_platform.agents.info import InfoAgent
 from agent_platform.agents.menu import MenuAgent
@@ -20,6 +20,7 @@ LABELS = {
 DONT_KNOW = "Sorry, I don't know how to help with that. Would you like to talk to our staff?"
 HANDED_OVER = ("I've passed your question to our staff, with a short summary so you don't "
                "have to repeat yourself. Their answer will appear here.")
+STOPPED = "Our assistant is switched off right now, so a member of our staff will answer you. "
 NEW_TOPIC = 0.80   # to interrupt an ongoing task, the router must be at least this sure
 YES_WORDS = {"yes", "yeah", "yep", "ok", "okay", "sure", "please"}
 # Words that point to one of the options when we asked "is it about A or B?"
@@ -47,8 +48,11 @@ class Orchestrator:
         handoff.init()
 
     def to_staff(self, question, state, trace, reason):
+        router = trace["router"]
+        clear = router["action"] == "route" and router["intent"] in self.agents
+        topic = router["intent"] if clear else "general"      # lets staff sort the queue by topic
         number, summary = handoff.create(state.get("session_id", "terminal"), question,
-                                         state.get("history", []))
+                                         state.get("history", []), topic)
         trace.update(handled_by="staff", reason=reason,
                      agent={"data": {"handoff number": number, "summary for staff": summary}})
         return HANDED_OVER, trace
@@ -61,6 +65,9 @@ class Orchestrator:
             answer = safety.GUARD_REPLY
             trace = {"router": safety.NO_ROUTER, "handled_by": "input guard", "reason": blocked}
             checks = [f"input guard: BLOCKED ({blocked})"]
+        elif control.is_stopped():                      # staff switched the agent off
+            answer, trace = self.while_stopped(message, state)
+            checks = ["input guard: passed", "agent stopped: chat goes to staff"]
         else:
             answer, trace = self.route(message, state)
             data = trace.get("agent", {}).get("data", {})
@@ -71,6 +78,16 @@ class Orchestrator:
         latency_ms = round((time.perf_counter() - start) * 1000)
         logger.log(state.get("session_id", "terminal"), message, answer, trace, latency_ms)
         return answer, trace
+
+    def while_stopped(self, message, state):
+        """Agent switched off: open ONE staff case per conversation, then just reassure."""
+        trace = {"router": safety.NO_ROUTER}
+        if "stopped_case" not in state:
+            answer, trace = self.to_staff(message, state, trace, "agent stopped by staff")
+            state["stopped_case"] = trace["agent"]["data"]["handoff number"]
+            return STOPPED + answer, trace
+        trace.update(handled_by="staff", reason="agent stopped by staff (case already open)")
+        return "Our staff already have your conversation and will answer you here shortly.", trace
 
     def route(self, message, state):
         decision = self.router.decide(message)
@@ -117,7 +134,7 @@ class Orchestrator:
             if learned:
                 trace.update(handled_by="staff memory", reason="staff answered this before",
                              agent={"data": learned})
-                return f"{learned['answer']} (Answer from our staff, {learned['date']})", trace
+                return f"{learned['answer']} (Answer from our staff, {learned.get('date', 'earlier')})", trace
 
         # 4. Otherwise, the router decides
         if decision["action"] == "dont_know":

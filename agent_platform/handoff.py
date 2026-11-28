@@ -19,7 +19,12 @@ def init():
                            conversation TEXT NOT NULL,     -- the last messages
                            status       TEXT NOT NULL DEFAULT 'waiting',  -- waiting, answered, delivered
                            answer       TEXT,
-                           created      TEXT NOT NULL)""")
+                           created      TEXT NOT NULL,
+                           topic        TEXT NOT NULL DEFAULT 'general')""")
+        # A database made before topics existed gets the new column added, keeping its cases
+        columns = [row[1] for row in con.execute("PRAGMA table_info(handoffs)")]
+        if "topic" not in columns:
+            con.execute("ALTER TABLE handoffs ADD COLUMN topic TEXT NOT NULL DEFAULT 'general'")
 
 
 def summarize(question, history):
@@ -33,13 +38,13 @@ def summarize(question, history):
         return f"Customer asked: {question}"
 
 
-def create(session, question, history):
+def create(session, question, history, topic="general"):
     summary = summarize(question, history)
     with connect(HANDOFF_DB) as con:
-        cursor = con.execute("""INSERT INTO handoffs (session, question, summary, conversation, created)
-                                VALUES (?, ?, ?, ?, ?)""",
+        cursor = con.execute("""INSERT INTO handoffs (session, question, summary, conversation, created, topic)
+                                VALUES (?, ?, ?, ?, ?, ?)""",
                              (session, question, summary, json.dumps(history[-10:]),
-                              datetime.now().strftime("%Y-%m-%d %H:%M")))
+                              datetime.now().strftime("%Y-%m-%d %H:%M"), topic))
         return cursor.lastrowid, summary
 
 
