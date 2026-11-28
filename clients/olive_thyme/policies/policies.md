@@ -16,8 +16,8 @@ You can book a table for up to 10 people. We hold a booked table for 15 minutes 
 ## Cancellations
 You can cancel a booking free of charge up to 2 hours before the booking time.
 
-## Refunds and complaints
-If something is wrong with your order, tell us within 24 hours. We will replace the dish or refund it after our staff check the order.
+## Refund policy and complaints
+Our refund policy: if something is wrong with your order, tell us within 24 hours. We will replace the dish or give you a refund after our staff check the order.
 
 ## Allergies
 Each dish's allergens are listed on our menu. Our kitchen also handles nuts, sesame, gluten and milk, so we cannot rule out traces in any dish.

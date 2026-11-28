@@ -22,6 +22,12 @@ def get_orchestrator():
 
 orchestrator = get_orchestrator()
 
+
+with st.sidebar:
+    if st.button("New conversation"):       # start fresh before a demo
+        st.session_state.clear()
+        st.rerun()
+
 if "messages" not in st.session_state:
     st.session_state.messages = []
     st.session_state.last_trace = None
