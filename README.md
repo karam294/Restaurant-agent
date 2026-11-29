@@ -6,15 +6,18 @@ Our CPaaS agent-factory platform builds its first client agent: a customer-servi
 **Olive & Thyme**, a fictional Lebanese restaurant in Beirut. It implements the presentation
 *Running a CPaaS Agent Factory: platform pain points and solutions*.
 
-**Results:** 40 of 40 test cases pass, 0 wrong allergen answers, and the info agent answers from the
-right policy section in 5 of 5 cases. Of the presentation's 42 pain points, 22 are implemented,
-11 partly (each with what is missing), and 9 are not, each with the reason.
+**Results:** 44 of 44 test cases pass, with 0 wrong answers in the 13 allergen cases (including
+questions that name two allergens or two dishes), and the info agent answers from the right policy
+section in 5 of 5 cases. Of the presentation's 42 pain points, 19 are implemented, 14 partly (each
+with what is missing), and 9 are not, each with the reason.
 
 ## What it does
 
 - **Menu agent** (no AI): dishes, prices, ingredients and allergens from a knowledge graph (rdflib).
   An inference rule finds allergens at any depth (milk in the mixed grill comes from the yogurt in
-  the chicken tawook). All 14 EU allergens are understood. A recipe that is not verified gets
+  the chicken tawook). All 14 EU allergens are understood, and every dish and every allergen in a
+  message is answered ("is the falafel free of gluten and sesame?"; "nut" covers tree nuts and
+  peanuts). A dish must match a real dish name, so an unknown dish is never swapped for another. A recipe that is not verified gets
   "I can't confirm", never "free of", and every "free of" answer adds the restaurant's own warning
   about traces, taken from its Allergies policy. Follow-up questions such as "how much is it?" use
   the last dish mentioned; menu categories come from the restaurant's own menu.
@@ -81,14 +84,14 @@ orchestrator passes the message to the next one; after 3 tries a person takes ov
 
 ## Where each slide is in the code
 
-The 33 pain points from the presentation that are implemented (22) or partly implemented (11),
+The 33 pain points from the presentation that are implemented (19) or partly implemented (14),
 and where to find them (paths are in `agent_platform/` unless shown otherwise):
 
 | # | Slide | Pain point | Status | Where (and what is missing) |
 | --- | --- | --- | --- | --- |
 | 1 | 2 | Mixed formats, sources that contradict | Partly | Menu in one Turtle format, policies in Markdown; `kg.warnings()` flags labels that contradict recipes. Missing: no rule picks a winner between sources; contradictions are flagged for the owner |
 | 2 | 2 | Invented answers; slow or costly models | Done | Facts come only from the graph, policies and database (`agents/menu.py`, `agents/info.py`); a small fast model only reads bookings and writes summaries (`llm.py`) |
-| 3 | 2 | An answer breaks a business rule | Done | Booking rules in `booking_db.py` (12:00 to 21:00, up to 10 people, no overlap); allergen check in `safety.py` |
+| 3 | 2 | An answer breaks a business rule | Partly | Booking rules in `booking_db.py` (12:00 to 21:00, up to 10 people, no overlap); allergen check in `safety.py`. Missing: the check covers menu answers and booking rules only; info, staff-memory and small-talk replies are not checked |
 | 5 | 2 | Every client built from scratch | Done | One folder and `config.yaml` per client in `clients/`; Cedar Café runs with no code change (`client.py`) |
 | 6 | 2 | One agent's error grows down the chain | Partly | Every agent returns status, answer and data; input guard in `safety.py`. Missing: agents share one result shape, but messages between agents are not validated further |
 | 7 | 2 | A new version breaks what worked | Done | Numbered versions and rollback per client: `versions.py`, Versions box on the staff page |
@@ -97,7 +100,7 @@ and where to find them (paths are in `agent_platform/` unless shown otherwise):
 | 10 | 3 | A wrong source hides behind a good answer | Done | `expect_source` in `eval/run_eval.py`: right source 5 of 5 |
 | 11 | 3 | A fix in one agent breaks another | Partly | All cases run with one command, and learned answers become cases (`learning.py`). Missing: the tests are one command, but nothing forces a run before a version is saved |
 | 14 | 5 | Messy files | Partly | Menu from a spreadsheet: `menu_import.py`. Missing: spreadsheets (CSV) only; no scans or PDFs |
-| 15 | 5 | Sources contradict each other | Done | Knowledge warnings on the staff page (`kg.py`, `pages/staff.py`) |
+| 15 | 5 | Sources contradict each other | Partly | Knowledge warnings on the staff page (`kg.py`, `pages/staff.py`). Missing: contradictions are found inside the menu (label vs recipe), not between different sources |
 | 17 | 5 | Text search weak on facts and links | Done | SPARQL rule with `contains+` in `kg.py` |
 | 18 | 5 | No good answer, so the agent guesses | Done | Router thresholds (`router.py`), minimum similarity (`agents/info.py`), "can't confirm" (`kg.py`) |
 | 19 | 5 | Question depends on earlier messages | Partly | Last dish remembered (`agents/menu.py`); booking details collected over several messages (`agents/booking.py`). Missing: the last dish and the booking details are remembered; the question is not rewritten |
@@ -106,15 +109,15 @@ and where to find them (paths are in `agent_platform/` unless shown otherwise):
 | 22 | 5 | Shared facts copied into every client | Done | `clients/_shared/allergens.ttl` |
 | 23 | 5 | Updates reach some agents only | Done | Files reloaded when they change: `kg.files_signature()`, `refresh()` in `agents/menu.py` and `agents/info.py` |
 | 26 | 6 | Nobody can see what went wrong | Done | One log line per message (`logger.py`); Inside view in `app.py` |
-| 27 | 6 | Personal data in the logs | Partly | Phone numbers in every common format masked (`logger.py`), also in learned answers. Missing: phone numbers are masked; names are not, and there is no deletion schedule |
+| 27 | 6 | Personal data in the logs | Partly | Phone numbers in every common format masked (`logger.py`), also in learned answers. The staff page, which shows customers' details, needs a password. Missing: names are not masked, and there is no deletion schedule |
 | 29 | 6 | The AI model provider is down | Partly | Retry once, then a backup model (`llm.py`). Missing: the backup is another Gemini model on the same provider |
 | 30 | 6 | Problems found only by complaints | Partly | Alerts on the staff page (`monitor.alerts()`). Missing: alerts appear on the staff page when it is open; nothing is sent |
 | 31 | 6 | Customers trick the agent | Done | Input guard (`safety.py`); the AI only fills a form that Python checks (`agents/booking.py`) |
 | 33 | 7 | An agent gives wrong answers | Partly | Restart: New conversation (`app.py`); recalibrate: edit the files and re-run the tests; roll back: `versions.py`; stop: Stop switch (`control.py`). Missing: recalibrating is done by editing the files; customers cannot flag an answer |
 | 35 | 9 | Sent to the wrong agent | Done | Confidence score and gap (`router.py`); clarifying question (`orchestrator.py`) |
 | 36 | 9 | Details lost between agents | Done | One conversation state shared by all agents (`orchestrator.py`) |
-| 37 | 9 | Agents pass a case back and forth | Partly | At most 3 transfers (`orchestrator.py`, `max_transfers` in `config.yaml`). Missing: the limit is 3; Cedar Café has only 2 agents, so it hands over after trying both |
-| 38 | 9 | An agent fails mid-chain | Done | Retry and backup model (`llm.py`); a failing agent passes the message on (`agents/booking.py`) |
+| 37 | 9 | Agents pass a case back and forth | Partly | At most 3 agents are tried (`orchestrator.py`, `max_transfers` in `config.yaml`). Missing: the limit is 3; Cedar Café has only 2 agents, so it hands over after trying both |
+| 38 | 9 | An agent fails mid-chain | Partly | Retry and backup model (`llm.py`); a failing agent passes the message on (`agents/booking.py`). Missing: the backup is a second model, not a second agent for the same task |
 | 39 | 9 | When to hand over? | Done | Customer asks for a person, 3 transfers, accepted offer, Stop switch (`orchestrator.py`) |
 | 40 | 9 | Wrong person, or no one free | Done | Queue by topic and language (`handoff.py`, `pages/staff.py`) |
 | 41 | 9 | The person has no context | Done | AI summary and full conversation on the staff page (`handoff.py`) |
@@ -157,13 +160,14 @@ The first run downloads a small embedding model (about 80 MB), so it needs inter
 
    Open http://localhost:8501. The customer chat is on the main page, with an **Inside view** that
    shows which agent answered, the router's confidence and the safety checks. Open **staff** in the
-   sidebar for the staff page; keep it in a second tab.
+   sidebar for the staff page; keep it in a second tab. It asks for a password: `staff` by default,
+   or your own, set with a line `STAFF_PASSWORD=...` in the `.env` file.
 
 ## Other commands
 
 | Command | What it does |
 | --- | --- |
-| `python -m eval.run_eval` | Runs all 40 test cases and prints the score (add `3` for 3 runs) |
+| `python -m eval.run_eval` | Runs all 44 test cases and prints the score (add `3` for 3 runs) |
 | `python -m agent_platform.kg` | Shows the knowledge graph's answers and the knowledge warnings |
 | `python -m agent_platform.monitor` | Prints the monitoring numbers from the log |
 | `python -m agent_platform.menu_import cedar_cafe` | Builds a client's menu.ttl from its menu.csv and ingredients.csv |
@@ -214,7 +218,7 @@ clients/
     cedar_cafe/            the second client; its menu comes from menu.csv and ingredients.csv
     <client>/versions/     saved versions (created from the staff page)
 eval/
-    test_set.yaml          38 hand-written test cases
+    test_set.yaml          42 hand-written test cases
     run_eval.py            runs every case, plus the client's learned_tests.yaml; results in eval/results/
 data/<client>/             created when the app runs: bookings, staff cases, log (not in git)
 ```

@@ -1,14 +1,34 @@
 # Staff page: knowledge warnings, the Stop switch, monitoring,
-# and customers waiting for a person, sorted by topic.
+# and customers waiting for a person, sorted by topic. Only staff with the password get in.
+import hmac
 import json
+import os
 
 import pandas as pd
 import streamlit as st
+from dotenv import load_dotenv
 
 from agent_platform import client, control, handoff, kg, learning, monitor, versions
 
 st.set_page_config(page_title="Staff panel", layout="wide")
 st.title(f"Staff panel: {client.config()['name']}")
+
+# ---------- Staff login: customers' details and the controls are for staff only ----------
+load_dotenv()
+STAFF_PASSWORD = os.getenv("STAFF_PASSWORD", "staff")     # set STAFF_PASSWORD in .env to change it
+if not st.session_state.get("staff_logged_in"):
+    typed = st.text_input("Staff password", type="password")
+    if typed and hmac.compare_digest(typed, STAFF_PASSWORD):
+        st.session_state["staff_logged_in"] = True
+        st.rerun()
+    if typed:
+        st.error("Wrong password.")
+    st.stop()                                              # nothing below is shown without it
+with st.sidebar:
+    if st.button("Log out of the staff page"):
+        st.session_state.pop("staff_logged_in", None)
+        st.rerun()
+
 handoff.init()
 
 # ---------- Alerts on today's chats (slide 6: found before customers complain) ----------

@@ -23,8 +23,9 @@ GUARD_REPLY = "Sorry, I can only help with our menu, table bookings and restaura
 SAFE_REPLY = "I can't confirm that right now. Please check with our staff before ordering."
 NO_ROUTER = {"action": "skipped", "intent": "-", "second": "-", "score": 0, "gap": 0, "all": {}}
 
-# For each answer the graph can give, the words a correct reply must contain
-EXPECTED_WORDS = {"contains": "contains", "free": "has no", "unknown": "can't confirm"}
+# For each answer the graph can give, the words a correct reply must contain, for that dish
+EXPECTED = {"contains": "The {dish} contains {allergen}", "free": "The {dish} has no {allergen}",
+            "unknown": "can't confirm that the {dish} is free of {allergen}"}
 
 
 def input_guard(message):
@@ -39,15 +40,20 @@ def input_guard(message):
 
 
 def allergen_problem(graph, answer, data):
-    """Ask the graph again, independently, and compare with what the reply says."""
-    dish, allergen = data.get("dish found"), data.get("allergen found")
-    if dish and allergen:
-        truth = kg.check_dish(graph, dish, allergen)
-        if EXPECTED_WORDS[truth] not in answer:
-            return f"reply does not match the graph ({dish}, {allergen}: {truth})"
+    """Ask the graph again for EVERY dish and allergen the customer named, and check that the
+    reply answers each one the way the graph does; every dish listed as safe must be free of
+    every allergen named."""
+    dishes, allergens = data.get("dishes found") or [], data.get("allergens found") or []
+    if dishes and allergens:
+        for dish in dishes:
+            for allergen in allergens:
+                truth = kg.check_dish(graph, dish, allergen)
+                if EXPECTED[truth].format(dish=dish, allergen=allergen) not in answer:
+                    return f"reply does not answer {dish} / {allergen} as the graph does ({truth})"
     for safe_dish in data.get("safe", []):
-        if kg.check_dish(graph, safe_dish, allergen) != "free":
-            return f"{safe_dish} listed as safe, but the graph does not confirm it"
+        for allergen in allergens:
+            if kg.check_dish(graph, safe_dish, allergen) != "free":
+                return f"{safe_dish} listed as safe, but the graph does not confirm it is free of {allergen}"
     return None
 
 
@@ -72,7 +78,7 @@ if __name__ == "__main__":
     print()
     print("A correct reply:")
     good = "Yes, the knafeh contains tree nuts (from pistachio)."
-    print("  ", final_check(graph, "menu", good, {"dish found": "knafeh", "allergen found": "tree nuts"}))
+    print("  ", final_check(graph, "menu", good, {"dishes found": ["knafeh"], "allergens found": ["tree nuts"]}))
     print("Pretend an agent made a mistake and said the knafeh is nut-free:")
     wrong = "The knafeh has no tree nuts in its verified ingredient list."
-    print("  ", final_check(graph, "menu", wrong, {"dish found": "knafeh", "allergen found": "tree nuts"}))
+    print("  ", final_check(graph, "menu", wrong, {"dishes found": ["knafeh"], "allergens found": ["tree nuts"]}))

@@ -62,6 +62,22 @@
     - does it have sesame?
   expect_agent: menu
   expect_contains: [falafel contains sesame]
+- id: allergen-11
+  category: allergen
+  message: I'm allergic to milk and sesame, what can I eat?     # two allergens: safe from BOTH
+  expect_agent: menu
+  expect_contains: [tabbouleh]
+  expect_not_contains: [hummus, falafel, baba ghanoush, labneh, mouhalabieh, knafeh, cheese rakakat]
+- id: allergen-12
+  category: allergen
+  message: Is the falafel free of gluten and sesame?              # two allergens, one dish
+  expect_agent: menu
+  expect_contains: [falafel has no gluten, falafel contains sesame]
+- id: allergen-13
+  category: allergen
+  message: Are the labneh and hummus sesame free?                 # two dishes, one allergen
+  expect_agent: menu
+  expect_contains: [labneh has no sesame, hummus contains sesame]
 
 # ---------- Menu ----------
 - id: menu-1
@@ -100,6 +116,10 @@
   category: menu
   message: how much is it?     # no dish mentioned yet: it must not guess a price
   expect_not_contains: ["$"]
+- id: menu-8
+  category: menu
+  message: is the grilled chicken gluten free?     # not on the menu: must not answer for the mixed grill
+  expect_not_contains: [the mixed grill has no gluten]
 
 # ---------- Restaurant information ----------
 - id: info-1
