@@ -144,7 +144,8 @@ The first run downloads a small embedding model (about 80 MB), so it needs inter
 2. Copy `.env.example` to `.env` (Windows: `copy .env.example .env`; macOS or Linux:
    `cp .env.example .env`) and put your free Gemini API key from Google AI Studio
    (aistudio.google.com) in it. Without a key the app still runs: menu, allergens, policies,
-   routing and the staff page work, and booking messages go to staff. The same file sets the staff
+   routing and the staff page work; a booking request is then answered from the booking policy or
+   handed to staff. The same file sets the staff
    page password:
 
    ```
@@ -266,4 +267,4 @@ restaurant:
 | 25 | One client slows the others (6) | Each client runs as its own app |
 | 28 | A channel goes down (6) | Needs real SMS, RCS or WhatsApp accounts to fall back between |
 | 32 | Quality slowly gets worse (6) | Weekly scored samples need real traffic; the monitoring panel lists what the agents could not answer, and the tests can be re-run at any time |
-| 34 | Issue levels and three checks (8) | Issue levels are a process for a platform team; the two checks that matter here run on every message (allergen check, input guard), and no agent shows another customer's booking |
+| 34 | Issue levels and three checks (8) | Issue levels are a process for a platform team; the input guard runs on every message and the allergen check on every menu answer, and no agent shows another customer's booking |

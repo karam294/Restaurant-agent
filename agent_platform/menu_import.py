@@ -67,15 +67,24 @@ def build(client_dir):
     if not dishes:
         problems.append(f"No dishes found in {client_dir / 'menu.csv'}.")
 
+    def safe_name(label):
+        """A new ingredient's node name, never the same as an allergen's ("eggs" is not :Eggs)."""
+        return name_of(label) + ("Ingredient" if label in allergens else "")
+
     for row in own:                                    # this restaurant's own ingredients
         if row.get("ingredient"):
-            ingredients[row["ingredient"].lower()] = name_of(row["ingredient"])
+            ingredients[row["ingredient"].lower()] = safe_name(row["ingredient"].lower())
+
+    named_after_allergen = {}                          # an ingredient called "eggs" contains eggs
 
     def ingredient(label):
-        if label not in ingredients:
-            notes.append(f"'{label}' is not a known ingredient: its dish will answer \"can't confirm\".")
-            return name_of(label)                      # no label written: the knowledge check flags it
-        return ingredients[label]
+        if label in ingredients:
+            return ingredients[label]
+        if label in allergens:
+            named_after_allergen[label] = safe_name(label)
+            return named_after_allergen[label]
+        notes.append(f"'{label}' is not a known ingredient: its dish will answer \"can't confirm\".")
+        return "Unknown" + name_of(label)              # a new name with no label: the knowledge check flags it
 
     def allergen(label, where):
         if label not in allergens:
@@ -92,9 +101,11 @@ def build(client_dir):
         label = row.get("ingredient", "").lower()
         if not label:
             continue
-        facts = [f":{name_of(label)} a :Ingredient", f"rdfs:label {text(label)}"]
+        facts = [f":{safe_name(label)} a :Ingredient", f"rdfs:label {text(label)}"]
         parts = [f":{ingredient(part)}" for part in items(row.get("made_with"))]
         found = [allergen(a, f"ingredients.csv ({label})") for a in items(row.get("allergens"))]
+        if label in allergens:
+            found.append(allergens[label])             # an ingredient called "sesame" has sesame
         if parts:
             facts.append(":contains " + ", ".join(parts))
         if any(found):
@@ -129,6 +140,10 @@ def build(client_dir):
             continue
         facts.append(":contains " + ", ".join(parts))
         lines.append(" ;\n    ".join(facts) + " .\n")
+    if named_after_allergen:
+        lines += ["# ---------- Ingredients named after an allergen ----------"]
+        for label, name in named_after_allergen.items():
+            lines.append(f":{name} a :Ingredient ;\n    rdfs:label {text(label)} ;\n    :hasAllergen :{allergens[label]} .")
     return "\n".join(lines) + "\n", problems, notes
 
 
