@@ -20,7 +20,7 @@ def get_client():
     global _client
     if _client is None:
         api_key = os.getenv("GEMINI_API_KEY")
-        if not api_key:
+        if not api_key or api_key == "your-key-here":     # the placeholder from .env.example
             raise RuntimeError("No GEMINI_API_KEY found. Create the .env file in the project folder.")
         _client = genai.Client(api_key=api_key)
     return _client

@@ -141,12 +141,15 @@ The first run downloads a small embedding model (about 80 MB), so it needs inter
 
    On macOS or Linux, activate with `source .venv/bin/activate`.
 
-2. Get a free Gemini API key from Google AI Studio (aistudio.google.com). Create a file named
-   `.env` in the project folder with one line (without a key the app still runs: menu, allergens,
-   policies, routing and the staff page work, and booking messages go to staff):
+2. Copy `.env.example` to `.env` (Windows: `copy .env.example .env`; macOS or Linux:
+   `cp .env.example .env`) and put your free Gemini API key from Google AI Studio
+   (aistudio.google.com) in it. Without a key the app still runs: menu, allergens, policies,
+   routing and the staff page work, and booking messages go to staff. The same file sets the staff
+   page password:
 
    ```
    GEMINI_API_KEY=your-key-here
+   STAFF_PASSWORD=staff
    ```
 
    The `.env` file is in `.gitignore`, so the key never goes to GitHub. Use fictional data only:
@@ -160,8 +163,8 @@ The first run downloads a small embedding model (about 80 MB), so it needs inter
 
    Open http://localhost:8501. The customer chat is on the main page, with an **Inside view** that
    shows which agent answered, the router's confidence and the safety checks. Open **staff** in the
-   sidebar for the staff page; keep it in a second tab. It asks for a password: `staff` by default,
-   or your own, set with a line `STAFF_PASSWORD=...` in the `.env` file.
+   sidebar for the staff page; keep it in a second tab. It asks for the password from `.env`
+   (`staff` if none is set).
 
 ## Other commands
 
